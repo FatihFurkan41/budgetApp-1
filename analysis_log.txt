@@ -1,0 +1,10 @@
+Analyzing deneme...                                             
+
+  error - Target of URI doesn't exist: 'package:sqflite_common_ffi/sqflite_common_ffi.dart' - lib\main.dart:4:8 - uri_does_not_exist
+  error - The function 'sqfliteFfiInit' isn't defined - lib\main.dart:11:5 - undefined_function
+  error - Undefined name 'databaseFactoryFfi' - lib\main.dart:14:23 - undefined_identifier
+   info - 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss - lib\screens\home_screen.dart:89:44 - deprecated_member_use
+   info - 'activeColor' is deprecated and shouldn't be used. Use activeThumbColor instead. This feature was deprecated after v3.31.0-2.0.pre - lib\widgets\new_transaction.dart:120:19 - deprecated_member_use
+   info - 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss - lib\widgets\new_transaction.dart:122:52 - deprecated_member_use
+
+6 issues found. (ran in 1.1s)

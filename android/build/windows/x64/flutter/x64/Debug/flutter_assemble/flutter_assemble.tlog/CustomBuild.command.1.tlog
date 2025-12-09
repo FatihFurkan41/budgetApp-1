@@ -1,0 +1,28 @@
+^C:\USERS\PC\DESKTOP\DERSLER\FLUTTER\DENEME\ANDROID\BUILD\WINDOWS\X64\CMAKEFILES\A854543254A7DD9ECF7C17968CCC0A0D\FLUTTER_WINDOWS.DLL.RULE
+setlocal
+"C:\Program Files\Microsoft Visual Studio\18\Community\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin\cmake.exe" -E env FLUTTER_ROOT=C:\Users\PC\develop\flutter PROJECT_DIR=C:\Users\PC\Desktop\DERSLER\Flutter\deneme\android FLUTTER_ROOT=C:\Users\PC\develop\flutter FLUTTER_EPHEMERAL_DIR=C:\Users\PC\Desktop\DERSLER\Flutter\deneme\android\windows\flutter\ephemeral PROJECT_DIR=C:\Users\PC\Desktop\DERSLER\Flutter\deneme\android FLUTTER_TARGET=C:\Users\PC\Desktop\DERSLER\Flutter\deneme\android\lib\main.dart DART_DEFINES=RkxVVFRFUl9WRVJTSU9OPTMuMzguNA==,RkxVVFRFUl9DSEFOTkVMPXN0YWJsZQ==,RkxVVFRFUl9HSVRfVVJMPWh0dHBzOi8vZ2l0aHViLmNvbS9mbHV0dGVyL2ZsdXR0ZXIuZ2l0,RkxVVFRFUl9GUkFNRVdPUktfUkVWSVNJT049NjZkZDkzZjlhMg==,RkxVVFRFUl9FTkdJTkVfUkVWSVNJT049YTVjYjk2MzY5ZQ==,RkxVVFRFUl9EQVJUX1ZFUlNJT049My4xMC4z DART_OBFUSCATION=false TRACK_WIDGET_CREATION=true TREE_SHAKE_ICONS=false PACKAGE_CONFIG=C:\Users\PC\Desktop\DERSLER\Flutter\deneme\android\.dart_tool\package_config.json C:/Users/PC/develop/flutter/packages/flutter_tools/bin/tool_backend.bat windows-x64 Debug
+if %errorlevel% neq 0 goto :cmEnd
+:cmEnd
+endlocal & call :cmErrorLevel %errorlevel% & goto :cmDone
+:cmErrorLevel
+exit /b %1
+:cmDone
+if %errorlevel% neq 0 goto :VCEnd
+^C:\USERS\PC\DESKTOP\DERSLER\FLUTTER\DENEME\ANDROID\BUILD\WINDOWS\X64\CMAKEFILES\AF4881BF24D12D98142B330552E6F57F\FLUTTER_ASSEMBLE.RULE
+setlocal
+:cmEnd
+endlocal & call :cmErrorLevel %errorlevel% & goto :cmDone
+:cmErrorLevel
+exit /b %1
+:cmDone
+if %errorlevel% neq 0 goto :VCEnd
+^C:\USERS\PC\DESKTOP\DERSLER\FLUTTER\DENEME\ANDROID\WINDOWS\FLUTTER\CMAKELISTS.TXT
+setlocal
+"C:\Program Files\Microsoft Visual Studio\18\Community\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin\cmake.exe" -SC:/Users/PC/Desktop/DERSLER/Flutter/deneme/android/windows -BC:/Users/PC/Desktop/DERSLER/Flutter/deneme/android/build/windows/x64 --check-stamp-file C:/Users/PC/Desktop/DERSLER/Flutter/deneme/android/build/windows/x64/flutter/CMakeFiles/generate.stamp
+if %errorlevel% neq 0 goto :cmEnd
+:cmEnd
+endlocal & call :cmErrorLevel %errorlevel% & goto :cmDone
+:cmErrorLevel
+exit /b %1
+:cmDone
+if %errorlevel% neq 0 goto :VCEnd
