@@ -254,382 +254,385 @@ class _MainMenuScreenState extends State<MainMenuScreen> {
 
   @override
   Widget build(BuildContext context) {
-    // Scaffold yerine Safe Area ve Column kullanıyoruz.
-    // Bu sayede MainScreen'deki Scaffold ile çakışma olmuyor.
-    return SafeArea(
-      child: Column(
-        children: [
-          // AppBar benzeri Header (Opsiyonel, zaten tasarımda yoktu sadece renk vardı)
-          /* 
-          Container(
-            height: kToolbarHeight,
-            color: Colors.blueAccent.withValues(alpha: 0.1),
-            alignment: Alignment.center,
-            child: const Text('Gelir/Gider', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-          ),
-          */
-          
-          Expanded( // Geri kalan alan
-            child: Builder(
-              builder: (context) {
-                return Column(
-              children: [
-                // 1. Sabit Üst Bar (Toggle) - Scroll edilmez
-                Container(
-                  padding: const EdgeInsets.all(16),
-                  color: Colors.white, // Arkaplan rengi, içerik kayarken karışmasın diye
-                  child: GestureDetector(
-                    onHorizontalDragEnd: (details) {
-                      if (details.primaryVelocity != null) {
-                        if (details.primaryVelocity! > 0 && !_isExpense) {
-                          setState(() {
-                            _isExpense = true;
-                          });
-                          _loadCategories();
-                        } else if (details.primaryVelocity! < 0 && _isExpense) {
-                          setState(() {
-                            _isExpense = false;
-                          });
-                          _loadCategories();
+    // Scaffold ekliyoruz çünkü bu ekran Takvimden push edildiğinde
+    // parent Scaffold bulamıyor ve siyah ekran oluyor.
+    return Scaffold(
+      backgroundColor: Colors.white,
+      body: SafeArea(
+        child: Column(
+          children: [
+            // AppBar benzeri Header (Opsiyonel, zaten tasarımda yoktu sadece renk vardı)
+            /* 
+            Container(
+              height: kToolbarHeight,
+              color: Colors.blueAccent.withValues(alpha: 0.1),
+              alignment: Alignment.center,
+              child: const Text('Gelir/Gider', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+            ),
+            */
+            
+            Expanded( // Geri kalan alan
+              child: Builder(
+                builder: (context) {
+                  return Column(
+                children: [
+                  // 1. Sabit Üst Bar (Toggle) - Scroll edilmez
+                  Container(
+                    padding: const EdgeInsets.all(16),
+                    color: Colors.white, // Arkaplan rengi, içerik kayarken karışmasın diye
+                    child: GestureDetector(
+                      onHorizontalDragEnd: (details) {
+                        if (details.primaryVelocity != null) {
+                          if (details.primaryVelocity! > 0 && !_isExpense) {
+                            setState(() {
+                              _isExpense = true;
+                            });
+                            _loadCategories();
+                          } else if (details.primaryVelocity! < 0 && _isExpense) {
+                            setState(() {
+                              _isExpense = false;
+                            });
+                            _loadCategories();
+                          }
                         }
-                      }
-                    },
-                    child: Container(
-                      decoration: BoxDecoration(
-                        color: Colors.grey[200],
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: GestureDetector(
-                              onTap: () {
-                                setState(() {
-                                  _isExpense = true;
-                                });
-                                _loadCategories();
-                              },
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(vertical: 12),
-                                decoration: BoxDecoration(
-                                  color: _isExpense ? Colors.blue : Colors.transparent,
-                                  borderRadius: BorderRadius.circular(12),
-                                ),
-                                child: Text(
-                                  'Gider',
-                                  textAlign: TextAlign.center,
-                                  style: TextStyle(
-                                    color: _isExpense ? Colors.white : Colors.blue,
-                                    fontWeight: FontWeight.bold,
-                                    fontSize: 16,
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                          Expanded(
-                            child: GestureDetector(
-                              onTap: () {
-                                setState(() {
-                                  _isExpense = false;
-                                });
-                                _loadCategories();
-                              },
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(vertical: 12),
-                                decoration: BoxDecoration(
-                                  color: !_isExpense ? Colors.blue : Colors.transparent,
-                                  borderRadius: BorderRadius.circular(12),
-                                ),
-                                child: Text(
-                                  'Gelir',
-                                  textAlign: TextAlign.center,
-                                  style: TextStyle(
-                                    color: !_isExpense ? Colors.white : Colors.blue,
-                                    fontWeight: FontWeight.bold,
-                                    fontSize: 16,
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-
-                // 2. Scroll Edilebilir İçerik (Kalan Alan)
-                Expanded(
-                  child: SingleChildScrollView(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const SizedBox(height: 8), // Üst boşluk
-
-                        // Tarih Alanı
-                        const Text(
-                          'Tarih',
-                          style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                      },
+                      child: Container(
+                        decoration: BoxDecoration(
+                          color: Colors.grey[200],
+                          borderRadius: BorderRadius.circular(12),
                         ),
-                        const SizedBox(height: 8),
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                          decoration: BoxDecoration(
-                            border: Border.all(color: Colors.grey),
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Row(
-                                children: [
-                                  IconButton(
-                                    icon: const Icon(Icons.chevron_left),
-                                    onPressed: () {
-                                      final prevDate = _selectedDate.subtract(const Duration(days: 1));
-                                      if (prevDate.isAfter(_firstDate) || prevDate.isAtSameMomentAs(_firstDate)) {
-                                         setState(() {
-                                          _selectedDate = prevDate;
-                                        });
-                                      } else {
-                                         if (_selectedDate.isAfter(_firstDate)) {
-                                           setState(() {
-                                             _selectedDate = _firstDate;
-                                           });
-                                         }
-                                      }
-                                    },
-                                  ),
-                                  Text(
-                                    _isToday(_selectedDate)
-                                        ? 'Bugün'
-                                        : DateFormat('d MMMM yyyy', 'tr').format(_selectedDate),
-                                    style: const TextStyle(fontSize: 16),
-                                  ),
-                                  IconButton(
-                                    icon: const Icon(Icons.chevron_right),
-                                    onPressed: () {
-                                      final nextDate = _selectedDate.add(const Duration(days: 1));
-                                      if (nextDate.isBefore(_lastDate) || nextDate.isAtSameMomentAs(_lastDate)) {
-                                        setState(() {
-                                          _selectedDate = nextDate;
-                                        });
-                                      }
-                                    },
-                                  ),
-                                ],
-                              ),
-                            ],
-                          ),
-                        ),
-
-                        const SizedBox(height: 24),
-
-                        // Tutar Alanı
-                        const Text(
-                          'Tutar',
-                          style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-                        ),
-                        const SizedBox(height: 8),
-                        TextField(
-                          controller: _amountController,
-                          keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                          decoration: InputDecoration(
-                            hintText: 'Tutarı girin',
-                            suffixText: 'TL',
-                            border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                          ),
-                        ),
-
-                        const SizedBox(height: 24),
-
-                        // Not Alanı
-                        const Text(
-                          'Not',
-                          style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-                        ),
-                        const SizedBox(height: 8),
-                        TextField(
-                          controller: _noteController,
-                          decoration: InputDecoration(
-                            hintText: 'Not girin',
-                            border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                          ),
-                          maxLines: 3,
-                        ),
-
-                        const SizedBox(height: 24),
-
-                        // Kategori Bölümü
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        child: Row(
                           children: [
-                            const Text(
-                              'Kategori',
-                              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-                            ),
-                            TextButton.icon(
-                              onPressed: () async {
-                                await Navigator.push(
-                                  context,
-                                  MaterialPageRoute(
-                                    builder: (context) => const CategoryEditScreen(),
+                            Expanded(
+                              child: GestureDetector(
+                                onTap: () {
+                                  setState(() {
+                                    _isExpense = true;
+                                  });
+                                  _loadCategories();
+                                },
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(vertical: 12),
+                                  decoration: BoxDecoration(
+                                    color: _isExpense ? Colors.blue : Colors.transparent,
+                                    borderRadius: BorderRadius.circular(12),
                                   ),
-                                );
-                                _loadCategories();
-                              },
-                              icon: const Icon(Icons.edit, size: 18),
-                              label: const Text(
-                                'Düzenle',
-                                style: TextStyle(color: Colors.blue),
+                                  child: Text(
+                                    'Gider',
+                                    textAlign: TextAlign.center,
+                                    style: TextStyle(
+                                      color: _isExpense ? Colors.white : Colors.blue,
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 16,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                            Expanded(
+                              child: GestureDetector(
+                                onTap: () {
+                                  setState(() {
+                                    _isExpense = false;
+                                  });
+                                  _loadCategories();
+                                },
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(vertical: 12),
+                                  decoration: BoxDecoration(
+                                    color: !_isExpense ? Colors.blue : Colors.transparent,
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
+                                  child: Text(
+                                    'Gelir',
+                                    textAlign: TextAlign.center,
+                                    style: TextStyle(
+                                      color: !_isExpense ? Colors.white : Colors.blue,
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 16,
+                                    ),
+                                  ),
+                                ),
                               ),
                             ),
                           ],
                         ),
-                        const SizedBox(height: 8),
-
-                        // Kategori Grid
-                        _isLoading
-                            ? const Center(child: CircularProgressIndicator())
-                            : _categories.isEmpty
-                                ? const Center(
-                                    child: Padding(
-                                      padding: EdgeInsets.all(32.0),
-                                      child: Text('Henüz kategori eklenmemiş'),
-                                    ),
-                                  )
-                                : GridView.builder(
-                                    shrinkWrap: true,
-                                    physics: const NeverScrollableScrollPhysics(),
-                                    gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                                      crossAxisCount: 3,
-                                      crossAxisSpacing: 12,
-                                      mainAxisSpacing: 12,
-                                      childAspectRatio: 1.1,
-                                    ),
-                                    itemCount: _categories.length,
-                                    itemBuilder: (context, index) {
-                                      final category = _categories[index];
-                                      final isSelected = _selectedCategory?.id == category.id;
-
-                                      return GestureDetector(
-                                        onTap: () {
-                                          setState(() {
-                                            _selectedCategory = isSelected ? null : category;
-                                          });
-                                        },
-                                        child: Container(
-                                          decoration: BoxDecoration(
-                                            border: Border.all(
-                                              color: isSelected ? Colors.blue : Colors.grey[300]!,
-                                              width: isSelected ? 2 : 1,
-                                            ),
-                                            borderRadius: BorderRadius.circular(12),
-                                            color: isSelected
-                                                ? Colors.blue.withOpacity(0.1)
-                                                : Colors.white,
-                                          ),
-                                          child: Column(
-                                            mainAxisAlignment: MainAxisAlignment.center,
-                                            children: [
-                                              Icon(
-                                                _getIconData(category.icon),
-                                                color: Color(category.color),
-                                                size: 32,
-                                              ),
-                                              const SizedBox(height: 4),
-                                              Text(
-                                                category.name,
-                                                textAlign: TextAlign.center,
-                                                style: TextStyle(
-                                                  fontSize: 12,
-                                                  fontWeight: isSelected
-                                                      ? FontWeight.bold
-                                                      : FontWeight.normal,
-                                                  color: isSelected ? Colors.blue : Colors.black,
-                                                ),
-                                                maxLines: 2,
-                                                overflow: TextOverflow.ellipsis,
-                                              ),
-                                            ],
-                                          ),
-                                        ),
-                                      );
-                                    },
-                                  ),
-
-                        const SizedBox(height: 16),
-
-                        // Tekrarla / Abonelik Switch (Sadece yeni eklemede gösterelim)
-                        if (widget.transactionToEdit == null) ...[
-                          SwitchListTile(
-                            title: const Text('Düzenli Ödeme / Abonelik'),
-                            subtitle: const Text('Otomatik olarak her dönem tekrarlanır'),
-                            value: _isRecurring,
-                            onChanged: (val) {
-                              setState(() => _isRecurring = val);
-                            },
-                          ),
-                          if (_isRecurring)
-                            Padding(
-                              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                              child: DropdownButtonFormField<int>(
-                                value: _recurringFrequency,
-                                decoration: const InputDecoration(
-                                  labelText: 'Sıklık',
-                                  border: OutlineInputBorder(),
-                                ),
-                                items: const [
-                                  DropdownMenuItem(value: 0, child: Text('Haftalık')),
-                                  DropdownMenuItem(value: 1, child: Text('Aylık')),
-                                  DropdownMenuItem(value: 2, child: Text('Yıllık')),
-                                ],
-                                onChanged: (val) => setState(() => _recurringFrequency = val!),
-                              ),
-                            ),
-                        ],
-
-                        const SizedBox(height: 32),
-
-                        // Kaydet Butonu
-                        SizedBox(
-                          width: double.infinity,
-                          height: 56,
-                          child: ElevatedButton(
-                            onPressed: () => _saveTransaction(context),
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: Colors.blue,
-                              foregroundColor: Colors.white,
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                            ),
-                            child: Text(
-                              widget.transactionToEdit != null 
-                                ? 'Güncelle' 
-                                : (_isExpense ? 'Gideri Kaydet' : 'Geliri Kaydet'),
-                              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-                            ),
-                          ),
-                        ),
-
-                        // Alt boşluk (Bottom navigation veya padding için)
-                        const SizedBox(height: 24),
-                      ],
+                      ),
                     ),
                   ),
-                ),
-              ],
-            );
-          }),
-          ), // Expanded
-        ],
+  
+                  // 2. Scroll Edilebilir İçerik (Kalan Alan)
+                  Expanded(
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const SizedBox(height: 8), // Üst boşluk
+  
+                          // Tarih Alanı
+                          const Text(
+                            'Tarih',
+                            style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                          ),
+                          const SizedBox(height: 8),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                            decoration: BoxDecoration(
+                              border: Border.all(color: Colors.grey),
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Row(
+                                  children: [
+                                    IconButton(
+                                      icon: const Icon(Icons.chevron_left),
+                                      onPressed: () {
+                                        final prevDate = _selectedDate.subtract(const Duration(days: 1));
+                                        if (prevDate.isAfter(_firstDate) || prevDate.isAtSameMomentAs(_firstDate)) {
+                                           setState(() {
+                                            _selectedDate = prevDate;
+                                          });
+                                        } else {
+                                           if (_selectedDate.isAfter(_firstDate)) {
+                                             setState(() {
+                                               _selectedDate = _firstDate;
+                                             });
+                                           }
+                                        }
+                                      },
+                                    ),
+                                    Text(
+                                      _isToday(_selectedDate)
+                                          ? 'Bugün'
+                                          : DateFormat('d MMMM yyyy', 'tr').format(_selectedDate),
+                                      style: const TextStyle(fontSize: 16),
+                                    ),
+                                    IconButton(
+                                      icon: const Icon(Icons.chevron_right),
+                                      onPressed: () {
+                                        final nextDate = _selectedDate.add(const Duration(days: 1));
+                                        if (nextDate.isBefore(_lastDate) || nextDate.isAtSameMomentAs(_lastDate)) {
+                                          setState(() {
+                                            _selectedDate = nextDate;
+                                          });
+                                        }
+                                      },
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ),
+  
+                          const SizedBox(height: 24),
+  
+                          // Tutar Alanı
+                          const Text(
+                            'Tutar',
+                            style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                          ),
+                          const SizedBox(height: 8),
+                          TextField(
+                            controller: _amountController,
+                            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                            decoration: InputDecoration(
+                              hintText: 'Tutarı girin',
+                              suffixText: 'TL',
+                              border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                            ),
+                          ),
+  
+                          const SizedBox(height: 24),
+  
+                          // Not Alanı
+                          const Text(
+                            'Not',
+                            style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                          ),
+                          const SizedBox(height: 8),
+                          TextField(
+                            controller: _noteController,
+                            decoration: InputDecoration(
+                              hintText: 'Not girin',
+                              border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                            ),
+                            maxLines: 3,
+                          ),
+  
+                          const SizedBox(height: 24),
+  
+                          // Kategori Bölümü
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              const Text(
+                                'Kategori',
+                                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                              ),
+                              TextButton.icon(
+                                onPressed: () async {
+                                  await Navigator.push(
+                                    context,
+                                    MaterialPageRoute(
+                                      builder: (context) => const CategoryEditScreen(),
+                                    ),
+                                  );
+                                  _loadCategories();
+                                },
+                                icon: const Icon(Icons.edit, size: 18),
+                                label: const Text(
+                                  'Düzenle',
+                                  style: TextStyle(color: Colors.blue),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 8),
+  
+                          // Kategori Grid
+                          _isLoading
+                              ? const Center(child: CircularProgressIndicator())
+                              : _categories.isEmpty
+                                  ? const Center(
+                                      child: Padding(
+                                        padding: EdgeInsets.all(32.0),
+                                        child: Text('Henüz kategori eklenmemiş'),
+                                      ),
+                                    )
+                                  : GridView.builder(
+                                      shrinkWrap: true,
+                                      physics: const NeverScrollableScrollPhysics(),
+                                      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                                        crossAxisCount: 3,
+                                        crossAxisSpacing: 12,
+                                        mainAxisSpacing: 12,
+                                        childAspectRatio: 1.1,
+                                      ),
+                                      itemCount: _categories.length,
+                                      itemBuilder: (context, index) {
+                                        final category = _categories[index];
+                                        final isSelected = _selectedCategory?.id == category.id;
+  
+                                        return GestureDetector(
+                                          onTap: () {
+                                            setState(() {
+                                              _selectedCategory = isSelected ? null : category;
+                                            });
+                                          },
+                                          child: Container(
+                                            decoration: BoxDecoration(
+                                              border: Border.all(
+                                                color: isSelected ? Colors.blue : Colors.grey[300]!,
+                                                width: isSelected ? 2 : 1,
+                                              ),
+                                              borderRadius: BorderRadius.circular(12),
+                                              color: isSelected
+                                                  ? Colors.blue.withOpacity(0.1)
+                                                  : Colors.white,
+                                            ),
+                                            child: Column(
+                                              mainAxisAlignment: MainAxisAlignment.center,
+                                              children: [
+                                                Icon(
+                                                  _getIconData(category.icon),
+                                                  color: Color(category.color),
+                                                  size: 32,
+                                                ),
+                                                const SizedBox(height: 4),
+                                                Text(
+                                                  category.name,
+                                                  textAlign: TextAlign.center,
+                                                  style: TextStyle(
+                                                    fontSize: 12,
+                                                    fontWeight: isSelected
+                                                        ? FontWeight.bold
+                                                        : FontWeight.normal,
+                                                    color: isSelected ? Colors.blue : Colors.black,
+                                                  ),
+                                                  maxLines: 2,
+                                                  overflow: TextOverflow.ellipsis,
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                        );
+                                      },
+                                    ),
+  
+                          const SizedBox(height: 16),
+  
+                          // Tekrarla / Abonelik Switch (Sadece yeni eklemede gösterelim)
+                          if (widget.transactionToEdit == null) ...[
+                            SwitchListTile(
+                              title: const Text('Düzenli Ödeme / Abonelik'),
+                              subtitle: const Text('Otomatik olarak her dönem tekrarlanır'),
+                              value: _isRecurring,
+                              onChanged: (val) {
+                                setState(() => _isRecurring = val);
+                              },
+                            ),
+                            if (_isRecurring)
+                              Padding(
+                                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                                child: DropdownButtonFormField<int>(
+                                  value: _recurringFrequency,
+                                  decoration: const InputDecoration(
+                                    labelText: 'Sıklık',
+                                    border: OutlineInputBorder(),
+                                  ),
+                                  items: const [
+                                    DropdownMenuItem(value: 0, child: Text('Haftalık')),
+                                    DropdownMenuItem(value: 1, child: Text('Aylık')),
+                                    DropdownMenuItem(value: 2, child: Text('Yıllık')),
+                                  ],
+                                  onChanged: (val) => setState(() => _recurringFrequency = val!),
+                                ),
+                              ),
+                          ],
+  
+                          const SizedBox(height: 32),
+  
+                          // Kaydet Butonu
+                          SizedBox(
+                            width: double.infinity,
+                            height: 56,
+                            child: ElevatedButton(
+                              onPressed: () => _saveTransaction(context),
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: Colors.blue,
+                                foregroundColor: Colors.white,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                              ),
+                              child: Text(
+                                widget.transactionToEdit != null 
+                                  ? 'Güncelle' 
+                                  : (_isExpense ? 'Gideri Kaydet' : 'Geliri Kaydet'),
+                                style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                              ),
+                            ),
+                          ),
+  
+                          // Alt boşluk (Bottom navigation veya padding için)
+                          const SizedBox(height: 24),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              );
+            }),
+            ), // Expanded
+          ],
+        ),
       ),
     );
   }
