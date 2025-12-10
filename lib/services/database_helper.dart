@@ -1,36 +1,35 @@
-import 'package:sqflite/sqflite.dart' hide Transaction ;
+import 'package:sqflite/sqflite.dart' hide Transaction;
 import 'package:path/path.dart';
 import '../models/transaction.dart';
+import '../models/category.dart';
+import '../models/subscription.dart';
 
 class DatabaseHelper {
-  // Singleton Pattern: Bu sınıftan sadece bir tane nesne üretilmesini sağlar.
+  // Singleton Pattern
   static final DatabaseHelper instance = DatabaseHelper._init();
   static Database? _database;
 
   DatabaseHelper._init();
 
-  // Veritabanı bağlantısını getir, yoksa oluştur.
   Future<Database> get database async {
     if (_database != null) return _database!;
     _database = await _initDB('butce.db');
     return _database!;
   }
 
-  // Veritabanı dosyasını oluşturma ve tabloyu kurma
   Future<Database> _initDB(String filePath) async {
     final dbPath = await getDatabasesPath();
     final path = join(dbPath, filePath);
 
     return await openDatabase(
       path, 
-      version: 1, 
+      version: 7, 
       onCreate: _createDB,
+      onUpgrade: _upgradeDB,
     );
   }
 
-  // Tablo oluşturma SQL sorgusu
   Future _createDB(Database db, int version) async {
-    // Boolean türü SQLite'da yok, o yüzden INTEGER (0 veya 1) kullanıyoruz.
     const idType = 'TEXT PRIMARY KEY';
     const textType = 'TEXT NOT NULL';
     const boolType = 'INTEGER NOT NULL';
@@ -42,40 +41,203 @@ class DatabaseHelper {
         title $textType, 
         amount $realType, 
         date $textType,
+        isExpense $boolType,
+        categoryId $textType,
+        note $textType,
+        subscriptionId TEXT
+      )
+    ''');
+
+    await db.execute('''
+      CREATE TABLE categories ( 
+        id $idType, 
+        name $textType, 
+        icon $textType,
+        color $boolType,
         isExpense $boolType
       )
     ''');
+    
+    await db.execute('''
+      CREATE TABLE subscriptions (
+        id $idType,
+        title $textType,
+        amount $realType,
+        categoryId $textType,
+        startDate $textType,
+        frequency INTEGER NOT NULL,
+        isExpense $boolType,
+        isActive $boolType
+      )
+    ''');
+
+    await _insertDefaultCategories(db);
   }
 
-  // EKLEME (CREATE)
+  Future _upgradeDB(Database db, int oldVersion, int newVersion) async {
+    if (oldVersion < 2) {
+      try {
+        await db.execute('ALTER TABLE transactions ADD COLUMN categoryId TEXT');
+      } catch (e) { }
+      try {
+        await db.execute('ALTER TABLE transactions ADD COLUMN note TEXT');
+      } catch (e) { }
+      try {
+        await db.execute('''
+          CREATE TABLE categories ( 
+            id TEXT PRIMARY KEY, 
+            name TEXT NOT NULL, 
+            icon TEXT NOT NULL,
+            color INTEGER NOT NULL,
+            isExpense INTEGER NOT NULL
+          )
+        ''');
+        await _insertDefaultCategories(db);
+      } catch (e) { }
+    }
+
+    if (oldVersion < 5) {
+       await db.execute('DROP TABLE IF EXISTS categories');
+       await db.execute('''
+        CREATE TABLE categories ( 
+          id TEXT PRIMARY KEY, 
+          name TEXT NOT NULL, 
+          icon TEXT NOT NULL,
+          color INTEGER NOT NULL,
+          isExpense INTEGER NOT NULL
+        )
+      ''');
+      await _insertDefaultCategories(db);
+    }
+    
+    if (oldVersion < 6) {
+      await db.delete('categories');
+      await _insertDefaultCategories(db);
+    }
+
+    if (oldVersion < 7) {
+      await db.execute('''
+        CREATE TABLE subscriptions (
+          id TEXT PRIMARY KEY,
+          title TEXT NOT NULL,
+          amount REAL NOT NULL,
+          categoryId TEXT NOT NULL,
+          startDate TEXT NOT NULL,
+          frequency INTEGER NOT NULL,
+          isExpense INTEGER NOT NULL,
+          isActive INTEGER NOT NULL
+        )
+      ''');
+
+      try {
+        await db.execute('ALTER TABLE transactions ADD COLUMN subscriptionId TEXT');
+      } catch (e) { }
+    }
+  }
+
+  Future<void> _insertDefaultCategories(Database db) async {
+    final defaultCategories = [
+      // GİDER KATEGORİLERİ
+      Category(id: 'cat_1', name: 'Yemek & Market', icon: 'local_grocery_store', color: 0xFFFF9800, isExpense: true), 
+      Category(id: 'cat_2', name: 'Kahve & Mekan', icon: 'local_cafe', color: 0xFF795548, isExpense: true), 
+      Category(id: 'cat_3', name: 'Ulaşım', icon: 'directions_bus', color: 0xFF2196F3, isExpense: true), 
+      Category(id: 'cat_4', name: 'Eğitim & Kırtasiye', icon: 'school', color: 0xFF3F51B5, isExpense: true), 
+      Category(id: 'cat_5', name: 'Fatura & Yurt', icon: 'receipt_long', color: 0xFFF44336, isExpense: true), 
+      Category(id: 'cat_6', name: 'Teknoloji & Oyun', icon: 'sports_esports', color: 0xFF673AB7, isExpense: true), 
+      Category(id: 'cat_7', name: 'Abonelikler', icon: 'subscriptions', color: 0xFF4CAF50, isExpense: true), 
+      Category(id: 'cat_8', name: 'Giyim & Bakım', icon: 'checkroom', color: 0xFFE91E63, isExpense: true), 
+      Category(id: 'cat_9', name: 'Diğer', icon: 'more_horiz', color: 0xFF9E9E9E, isExpense: true), 
+
+      // GELİR KATEGORİLERİ
+      Category(id: 'inc_1', name: 'Harçlık', icon: 'savings', color: 0xFF4CAF50, isExpense: false), 
+      Category(id: 'inc_2', name: 'KYK Burs', icon: 'account_balance', color: 0xFF2196F3, isExpense: false), 
+      Category(id: 'inc_3', name: 'Maaş', icon: 'work', color: 0xFFFF9800, isExpense: false), 
+      Category(id: 'inc_4', name: 'Diğer', icon: 'more_horiz', color: 0xFF9E9E9E, isExpense: false), 
+    ];
+
+    for (var category in defaultCategories) {
+      await db.insert('categories', category.toMap(), conflictAlgorithm: ConflictAlgorithm.replace);
+    }
+  }
+
+  // TRANSACTIONS
   Future<void> insertTransaction(Transaction transaction) async {
     final db = await instance.database;
-    // Modeldeki toMap() fonksiyonunu burada kullanıyoruz
-    await db.insert(
-      'transactions',
-      transaction.toMap(),
-      conflictAlgorithm: ConflictAlgorithm.replace, // Aynı ID varsa üzerine yaz
-    );
+    await db.insert('transactions', transaction.toMap(), conflictAlgorithm: ConflictAlgorithm.replace);
   }
 
-  // LİSTELEME (READ)
   Future<List<Transaction>> getAllTransactions() async {
     final db = await instance.database;
-    
-    // Tarihe göre sıralı getir (En yeni en üstte)
     final result = await db.query('transactions', orderBy: 'date DESC');
-
-    // Gelen Map listesini Transaction objesi listesine çevir
     return result.map((json) => Transaction.fromMap(json)).toList();
   }
 
-  // SİLME (DELETE)
+  Future<void> updateTransaction(Transaction transaction) async {
+    final db = await instance.database;
+    await db.update('transactions', transaction.toMap(), where: 'id = ?', whereArgs: [transaction.id]);
+  }
+
   Future<void> deleteTransaction(String id) async {
     final db = await instance.database;
-    await db.delete(
-      'transactions',
-      where: 'id = ?',
-      whereArgs: [id],
-    );
+    await db.delete('transactions', where: 'id = ?', whereArgs: [id]);
+  }
+
+  // CATEGORIES
+  Future<void> insertCategory(Category category) async {
+    final db = await instance.database;
+    await db.insert('categories', category.toMap(), conflictAlgorithm: ConflictAlgorithm.replace);
+  }
+
+  Future<List<Category>> getAllCategories({bool? isExpense}) async {
+    final db = await instance.database;
+    List<Map<String, dynamic>> result;
+    
+    if (isExpense != null) {
+      result = await db.query('categories', where: 'isExpense = ?', whereArgs: [isExpense ? 1 : 0], orderBy: 'id ASC');
+    } else {
+      result = await db.query('categories', orderBy: 'id ASC');
+    }
+
+    return result.map((json) => Category.fromMap(json)).toList();
+  }
+
+  Future<void> deleteCategory(String id) async {
+    final db = await instance.database;
+    await db.delete('categories', where: 'id = ?', whereArgs: [id]);
+  }
+
+  Future<void> updateCategory(Category category) async {
+    final db = await instance.database;
+    await db.update('categories', category.toMap(), where: 'id = ?', whereArgs: [category.id]);
+  }
+
+  // SUBSCRIPTIONS
+  Future<void> insertSubscription(Subscription subscription) async {
+    final db = await instance.database;
+    await db.insert('subscriptions', subscription.toMap(), conflictAlgorithm: ConflictAlgorithm.replace);
+  }
+
+  Future<List<Subscription>> getAllSubscriptions({bool? isActive}) async {
+    final db = await instance.database;
+    String? whereClause;
+    List<dynamic>? whereArgs;
+
+    if (isActive != null) {
+      whereClause = 'isActive = ?';
+      whereArgs = [isActive ? 1 : 0];
+    }
+
+    final result = await db.query('subscriptions', where: whereClause, whereArgs: whereArgs);
+    return result.map((json) => Subscription.fromMap(json)).toList();
+  }
+
+  Future<void> updateSubscription(Subscription subscription) async {
+    final db = await instance.database;
+    await db.update('subscriptions', subscription.toMap(), where: 'id = ?', whereArgs: [subscription.id]);
+  }
+
+  Future<void> deleteSubscription(String id) async {
+    final db = await instance.database;
+    await db.delete('subscriptions', where: 'id = ?', whereArgs: [id]);
   }
 }
