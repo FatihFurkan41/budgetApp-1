@@ -13,7 +13,7 @@ class MainScreen extends StatefulWidget {
 }
 
 class _MainScreenState extends State<MainScreen> {
-  int _selectedIndex = 2; // Başlangıçta "Ekle" ekranı açılsın (Index 2)
+  int _selectedIndex = 0; // Başlangıçta "Cüzdan" (Home) ekranı açılsın
 
   // Sayfalar Listesi
   final List<Widget> _pages = [

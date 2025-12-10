@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'main_menu_screen.dart';
+import 'main_screen.dart';
 
 class OnboardingScreen extends StatefulWidget {
   const OnboardingScreen({super.key});
@@ -16,13 +16,13 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   @override
   void initState() {
     super.initState();
-    // 3-4 saniye sonra otomatik olarak ana ekrana geç
+    // 2 saniye sonra otomatik olarak ana ekrana geç
     _startAutoNavigation();
   }
 
   Future<void> _startAutoNavigation() async {
-    // 3.5 saniye bekle
-    await Future.delayed(const Duration(milliseconds: 3500));
+    // 2 saniye bekle
+    await Future.delayed(const Duration(milliseconds: 2000));
     
     if (!mounted) return;
     
@@ -36,7 +36,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     
     if (mounted) {
       Navigator.of(context).pushReplacement(
-        MaterialPageRoute(builder: (_) => const MainMenuScreen()),
+        MaterialPageRoute(builder: (_) => const MainScreen()),
       );
     }
   }
