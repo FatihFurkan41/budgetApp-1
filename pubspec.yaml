@@ -32,7 +32,9 @@ dependencies:
     sdk: flutter
   sqflite: ^2.3.0       # Yerel veritabanı (SQL) için
   path: ^1.9.0          # Dosya yolları için
-  intl: ^0.19.0         # Tarih formatlamak için (örn: 08.12.2025)
+  intl: ^0.20.2         # Tarih formatlamak için (örn: 08.12.2025)
+  flutter_localizations:
+    sdk: flutter
   uuid: ^4.5.2          # Her harcamaya benzersiz ID vermek için
   shared_preferences: ^2.2.2  # Onboarding kontrolü için
   table_calendar: ^3.0.9      # Takvim görünümü için

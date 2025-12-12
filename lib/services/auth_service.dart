@@ -34,9 +34,18 @@ class AuthService {
       // 4. Firebase'e giriş yap
       final UserCredential userCredential = await _auth.signInWithCredential(credential);
       
-      // 5. Başarılı giriş sonrası otomatik yedekleme yap
+      // 5. Başarılı giriş sonrası önce buluttan verileri çek, sonra yerel verilerle birleştirip tekrar yedekle
       if (userCredential.user != null) {
-        debugPrint("Google Sign In Başarılı. Otomatik yedekleme başlatılıyor...");
+        debugPrint("Google Sign In Başarılı. Veriler geri yükleniyor...");
+        try {
+          // Önce buluttaki verileri indir ve yerel veritabanına ekle
+          await SyncService().restoreCloudToLocal(userCredential.user!.uid);
+          debugPrint("Veriler geri yüklendi.");
+        } catch (e) {
+          debugPrint("Veri geri yükleme hatası: $e");
+        }
+
+        debugPrint("Güncel veriler buluta yedekleniyor...");
         await SyncService().backupLocalToCloud(userCredential.user!.uid);
         debugPrint("Otomatik yedekleme tamamlandı.");
       }

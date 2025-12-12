@@ -97,7 +97,9 @@ class _HomeScreenState extends State<HomeScreen> {
                   margin: const EdgeInsets.fromLTRB(16, 16, 16, 0),
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
-                    color: Colors.orange.shade50,
+                    color: Theme.of(context).brightness == Brightness.dark 
+                        ? Colors.orange.withOpacity(0.15) 
+                        : Colors.orange.shade50,
                     borderRadius: BorderRadius.circular(12),
                     border: Border.all(color: Colors.orange.shade200),
                   ),
@@ -109,9 +111,12 @@ class _HomeScreenState extends State<HomeScreen> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            const Text(
+                            Text(
                               'Verilerini Kaybetme!',
-                              style: TextStyle(fontWeight: FontWeight.bold, color: Colors.orange),
+                              style: TextStyle(
+                                fontWeight: FontWeight.bold, 
+                                color: Theme.of(context).brightness == Brightness.dark ? Colors.orangeAccent : Colors.orange
+                              ),
                             ),
                             const Text(
                               'Giriş yap ve yedekle.',

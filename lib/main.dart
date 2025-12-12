@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import './screens/home_screen.dart';
 import './screens/onboarding_screen.dart';
 import './screens/main_menu_screen.dart';
@@ -166,7 +167,17 @@ class ButceUygulamasi extends StatelessWidget {
       builder: (context, child) {
         return MaterialApp(
           debugShowCheckedModeBanner: false,
-          title: 'Öğrenci Bütçesi',
+          localizationsDelegates: const [
+            GlobalMaterialLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+            GlobalCupertinoLocalizations.delegate,
+          ],
+          supportedLocales: const [
+            Locale('tr', 'TR'),
+            Locale('en', 'US'),
+          ],
+          locale: const Locale('tr', 'TR'),
+          title: 'Cepp',
           themeMode: ThemeService().themeMode,
           theme: ThemeData(
             colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF197423)),

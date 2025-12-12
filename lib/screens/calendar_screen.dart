@@ -166,7 +166,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                       title: Text(
                         tx.title,
                         style: TextStyle(
-                          color: isGhost ? Colors.grey : Colors.black,
+                          color: isGhost ? Colors.grey : Theme.of(context).textTheme.bodyLarge?.color,
                           decoration: isGhost ? TextDecoration.none : null, // İstersen lineThrough
                         ),
                       ),

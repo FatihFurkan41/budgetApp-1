@@ -1,5 +1,8 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:cloud_firestore/cloud_firestore.dart' hide Transaction;
 import 'database_helper.dart';
+import '../models/transaction.dart';
+import '../models/category.dart';
+import '../models/subscription.dart';
 
 class SyncService {
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
@@ -42,9 +45,29 @@ class SyncService {
     await batch.commit();
   }
 
-  /* 
-  Not: Geri Yükleme (Restore) mantığı şu an istenmedi ("Önce Dene" dendiği için
-  ilk aşama yedeklemedir). İleride kullanıcı yeni cihaza geçtiğinde
-  cloud -> local sync eklenebilir.
-  */
+  // Buluttan verileri geri yükle (Restore)
+  Future<void> restoreCloudToLocal(String uid) async {
+    final userDoc = _firestore.collection('users').doc(uid);
+
+    // 1. Transactions
+    final txSnapshot = await userDoc.collection('transactions').get();
+    for (var doc in txSnapshot.docs) {
+      final tx = Transaction.fromMap(doc.data());
+      await DatabaseHelper.instance.insertTransaction(tx);
+    }
+
+    // 2. Categories
+    final catSnapshot = await userDoc.collection('categories').get();
+    for (var doc in catSnapshot.docs) {
+      final cat = Category.fromMap(doc.data());
+      await DatabaseHelper.instance.insertCategory(cat);
+    }
+
+    // 3. Subscriptions
+    final subSnapshot = await userDoc.collection('subscriptions').get();
+    for (var doc in subSnapshot.docs) {
+      final sub = Subscription.fromMap(doc.data());
+      await DatabaseHelper.instance.insertSubscription(sub);
+    }
+  }
 }
