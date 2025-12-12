@@ -6,6 +6,7 @@ class Subscription {
   final DateTime startDate;
   final int frequency; // 0: Haftalık, 1: Aylık, 2: Yıllık
   final bool isExpense;
+  final String? note; // Not alanı eklendi
   final bool isActive;
 
   Subscription({
@@ -16,6 +17,7 @@ class Subscription {
     required this.startDate,
     required this.frequency,
     required this.isExpense,
+    this.note,
     this.isActive = true,
   });
 
@@ -28,6 +30,7 @@ class Subscription {
       'startDate': startDate.toIso8601String(),
       'frequency': frequency,
       'isExpense': isExpense ? 1 : 0,
+      'note': note,
       'isActive': isActive ? 1 : 0,
     };
   }
@@ -41,6 +44,7 @@ class Subscription {
       startDate: DateTime.parse(map['startDate']),
       frequency: map['frequency'],
       isExpense: map['isExpense'] == 1,
+      note: map['note'],
       isActive: map['isActive'] == 1,
     );
   }

@@ -184,30 +184,69 @@ class _CategoryEditScreenState extends State<CategoryEditScreen> {
                     ? const Center(
                         child: Text('Henüz kategori eklenmemiş'),
                       )
-                    : ListView.builder(
-                        padding: const EdgeInsets.symmetric(horizontal: 16),
-                        itemCount: _categories.length,
-                        itemBuilder: (context, index) {
-                          final category = _categories[index];
-                          return Card(
-                            margin: const EdgeInsets.only(bottom: 8),
-                            child: ListTile(
-                              leading: CircleAvatar(
-                                backgroundColor: Color(category.color).withOpacity(0.2),
-                                child: Icon(
-                                  _getIconData(category.icon),
-                                  color: Color(category.color),
-                                ),
-                              ),
-                              title: Text(category.name),
-                              trailing: IconButton(
+                : ReorderableListView.builder(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    itemCount: _categories.length,
+                    onReorder: (int oldIndex, int newIndex) async {
+                      setState(() {
+                        if (oldIndex < newIndex) {
+                          newIndex -= 1;
+                        }
+                        final Category item = _categories.removeAt(oldIndex);
+                        _categories.insert(newIndex, item);
+                      });
+
+                      // Sıralamayı güncelle ve veritabanına kaydet
+                      List<Category> updatedCategories = [];
+                      for (int i = 0; i < _categories.length; i++) {
+                        // Yeni sırayla yeni nesneler oluştur
+                        updatedCategories.add(Category(
+                          id: _categories[i].id,
+                          name: _categories[i].name,
+                          icon: _categories[i].icon,
+                          color: _categories[i].color,
+                          isExpense: _categories[i].isExpense,
+                          order: i, // Yeni sıra
+                        ));
+                      }
+                      
+                      // Listeyi güncelle (UI)
+                      setState(() {
+                         _categories = updatedCategories;
+                      });
+
+                      // Veritabanına toplu güncelleme gönder
+                      await DatabaseHelper.instance.updateCategoriesOrder(updatedCategories);
+                    },
+                    itemBuilder: (context, index) {
+                      final category = _categories[index];
+                      // Key zorunludur ReorderableListView için
+                      return Card(
+                        key: ValueKey(category.id),
+                        margin: const EdgeInsets.only(bottom: 8),
+                        child: ListTile(
+                          leading: CircleAvatar(
+                            backgroundColor: Color(category.color).withOpacity(0.2),
+                            child: Icon(
+                              _getIconData(category.icon),
+                              color: Color(category.color),
+                            ),
+                          ),
+                          title: Text(category.name),
+                          trailing: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              IconButton(
                                 icon: const Icon(Icons.delete, color: Colors.red),
                                 onPressed: () => _deleteCategory(category),
                               ),
-                            ),
-                          );
-                        },
-                      ),
+                              const Icon(Icons.drag_handle, color: Colors.grey), // Sürükleme ikonu
+                            ],
+                          ),
+                        ),
+                      );
+                    },
+                  ),
           ),
         ],
       ),

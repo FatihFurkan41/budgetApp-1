@@ -326,12 +326,12 @@ class _CalendarScreenState extends State<CalendarScreen> {
                                Icon(Icons.access_time, size: 8, color: Colors.blue.withOpacity(0.7)),
                             if (income > 0)
                               Text(
-                                '${income.toInt()}k', 
+                                '${income.toInt()}₺', 
                                 style: const TextStyle(color: Colors.green, fontSize: 8, fontWeight: FontWeight.bold),
                               ),
                             if (expense > 0)
                               Text(
-                                '${expense.toInt()}k',
+                                '${expense.toInt()}₺',
                                 style: TextStyle(
                                   color: hasGhost ? Colors.red.withOpacity(0.6) : Colors.red, 
                                   fontSize: 8, 

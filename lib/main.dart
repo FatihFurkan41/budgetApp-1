@@ -10,27 +10,150 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:intl/date_symbol_data_local.dart'; // Tarih formatı için gerekli
 import 'package:firebase_core/firebase_core.dart'; // Bunu eklemeyi unutma
 import 'firebase_options.dart'; // Oluşturulan dosyayı import et
+import 'services/notification_service.dart';
+import 'services/theme_service.dart';
 
 
-void main() async {
-  WidgetsFlutterBinding.ensureInitialized(); // Async işlemler için gerekli
+
+void main() {
+  WidgetsFlutterBinding.ensureInitialized();
   
-  // Türkçe tarih formatını başlat
-  await initializeDateFormatting(null, null);
-
-  // Windows veya Linux üzerinde çalışıyorsak FFI başlatıcısını çalıştır
   if (Platform.isWindows || Platform.isLinux) {
-    // FFI loader'ı başlat
     sqfliteFfiInit();
-    
-    // Global databaseFactory'yi FFI versiyonuna eşitle
     databaseFactory = databaseFactoryFfi;
   }
-  await Firebase.initializeApp(
-    options: DefaultFirebaseOptions.currentPlatform,
-  );
 
-  runApp(const ButceUygulamasi());
+  runApp(const AppInitializer());
+}
+
+class AppInitializer extends StatefulWidget {
+  const AppInitializer({super.key});
+
+  @override
+  State<AppInitializer> createState() => _AppInitializerState();
+}
+
+class _AppInitializerState extends State<AppInitializer> {
+  // Başlangıç durumu: yükleniyor
+  bool _initialized = false;
+  // Hata durumu
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _initialize();
+  }
+
+  Future<void> _initialize() async {
+    try {
+      // 1. Tarih formatını yükle
+      await initializeDateFormatting(null, null);
+
+      // 2. Firebase'i başlat
+      await Firebase.initializeApp(
+        options: DefaultFirebaseOptions.currentPlatform,
+      );
+
+      // 3. Bildirim servisini başlat
+      await NotificationService().init();
+      
+      // 4. Temayı yükle
+      final themeService = ThemeService();
+      await themeService.loadTheme();
+
+      // Her şey başarılıysa durumu güncelle
+      if (mounted) {
+        setState(() {
+          _initialized = true;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _error = e.toString();
+        });
+      }
+      debugPrint('Initialization error: $e');
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    // Hata varsa göster
+    if (_error != null) {
+      return MaterialApp(
+        home: Scaffold(
+          body: Center(
+            child: Padding(
+              padding: const EdgeInsets.all(20.0),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  const Icon(Icons.error_outline, color: Colors.red, size: 48),
+                  const SizedBox(height: 16),
+                  const Text(
+                    'Uygulama başlatılırken bir sorun oluştu',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    _error!,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(color: Colors.grey),
+                  ),
+                  const SizedBox(height: 24),
+                  ElevatedButton(
+                    onPressed: () {
+                      setState(() {
+                        _error = null;
+                        _initialize();
+                      });
+                    },
+                    child: const Text('Tekrar Dene'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    // Yükleniyorsa loading ekranı göster
+    if (!_initialized) {
+      return MaterialApp(
+        debugShowCheckedModeBanner: false,
+        theme: ThemeData(
+          useMaterial3: true,
+          colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF197423)),
+        ),
+        home: const Scaffold(
+          body: Center(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                CircularProgressIndicator(),
+                SizedBox(height: 16),
+                Text(
+                  'Uygulama Hazırlanıyor...',
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w500,
+                    color: Colors.grey,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    // Yüklendiyse ana uygulamayı başlat
+    return const ButceUygulamasi();
+  }
 }
 
 class ButceUygulamasi extends StatelessWidget {
@@ -38,14 +161,30 @@ class ButceUygulamasi extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      debugShowCheckedModeBanner: false, // Sağ üstteki "Debug" bandını kaldırır
-      title: 'Öğrenci Bütçesi',
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: Colors.blueAccent),
-        useMaterial3: true,
-      ),
-      home: const OnboardingChecker(),
+    return AnimatedBuilder(
+      animation: ThemeService(),
+      builder: (context, child) {
+        return MaterialApp(
+          debugShowCheckedModeBanner: false,
+          title: 'Öğrenci Bütçesi',
+          themeMode: ThemeService().themeMode,
+          theme: ThemeData(
+            colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF197423)),
+            useMaterial3: true,
+          ),
+          darkTheme: ThemeData(
+            colorScheme: ColorScheme.fromSeed(
+              seedColor: const Color(0xFF197423), 
+              brightness: Brightness.dark,
+            ),
+            useMaterial3: true,
+            // Karanlık mod için ekstra ayarlar
+            scaffoldBackgroundColor: const Color(0xFF121212),
+            cardColor: const Color(0xFF1E1E1E),
+          ),
+          home: const OnboardingChecker(),
+        );
+      },
     );
   }
 }
@@ -72,6 +211,11 @@ class _OnboardingCheckerState extends State<OnboardingChecker> {
     final prefs = await SharedPreferences.getInstance();
     final onboardingCompleted = prefs.getBool('onboarding_completed') ?? false;
     
+    // İzin iste (Async olarak arka planda çalışsın, beklemeye gerek yok veya beklenebilir)
+    // Kullanıcıya hemen sormak yerine onboarding bitince veya ana ekrana geçince sormak daha iyi UX olabilir
+    // Ancak acil fix için burada çağırıyoruz.
+    NotificationService().requestPermissions();
+
     setState(() {
       _showOnboarding = !onboardingCompleted;
       _isLoading = false;

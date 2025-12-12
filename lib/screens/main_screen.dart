@@ -57,7 +57,7 @@ class _MainScreenState extends State<MainScreen> {
           onPressed: _onFabPressed,
           elevation: 4,
           shape: const CircleBorder(), // Tam yuvarlak
-          backgroundColor: Colors.blue,
+          backgroundColor: const Color(0xFF197423),
           child: const Icon(Icons.add, size: 36, color: Colors.white),
         ),
       ),
@@ -67,7 +67,7 @@ class _MainScreenState extends State<MainScreen> {
       bottomNavigationBar: BottomAppBar(
         shape: const CircularNotchedRectangle(), // FAB için kavis
         notchMargin: 8.0, // Kavis boşluğu
-        color: Colors.white,
+        color: Theme.of(context).bottomAppBarTheme.color ?? Theme.of(context).colorScheme.surface,
         elevation: 10,
         child: SizedBox(
           height: 60,
@@ -103,13 +103,13 @@ class _MainScreenState extends State<MainScreen> {
         children: [
           Icon(
             icon,
-            color: isSelected ? Colors.blue : Colors.grey,
+            color: isSelected ? Theme.of(context).colorScheme.primary : Theme.of(context).iconTheme.color?.withOpacity(0.6) ?? Colors.grey,
             size: 28,
           ),
           Text(
             label,
             style: TextStyle(
-              color: isSelected ? Colors.blue : Colors.grey,
+              color: isSelected ? Theme.of(context).colorScheme.primary : Theme.of(context).textTheme.bodySmall?.color?.withOpacity(0.6) ?? Colors.grey,
               fontSize: 10,
               fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
             ),

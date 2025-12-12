@@ -23,7 +23,7 @@ class DatabaseHelper {
 
     return await openDatabase(
       path, 
-      version: 7, 
+      version: 9, 
       onCreate: _createDB,
       onUpgrade: _upgradeDB,
     );
@@ -54,7 +54,8 @@ class DatabaseHelper {
         name $textType, 
         icon $textType,
         color $boolType,
-        isExpense $boolType
+        isExpense $boolType,
+        categoryOrder INTEGER DEFAULT 0
       )
     ''');
     
@@ -67,6 +68,7 @@ class DatabaseHelper {
         startDate $textType,
         frequency INTEGER NOT NULL,
         isExpense $boolType,
+        note $textType,
         isActive $boolType
       )
     ''');
@@ -133,26 +135,38 @@ class DatabaseHelper {
         await db.execute('ALTER TABLE transactions ADD COLUMN subscriptionId TEXT');
       } catch (e) { }
     }
+
+    if (oldVersion < 8) {
+      try {
+        await db.execute('ALTER TABLE subscriptions ADD COLUMN note TEXT');
+      } catch (e) { }
+    }
+
+    if (oldVersion < 9) {
+      try {
+        await db.execute('ALTER TABLE categories ADD COLUMN categoryOrder INTEGER DEFAULT 0');
+      } catch (e) { }
+    }
   }
 
   Future<void> _insertDefaultCategories(Database db) async {
     final defaultCategories = [
       // GİDER KATEGORİLERİ
-      Category(id: 'cat_1', name: 'Yemek & Market', icon: 'local_grocery_store', color: 0xFFFF9800, isExpense: true), 
-      Category(id: 'cat_2', name: 'Kahve & Mekan', icon: 'local_cafe', color: 0xFF795548, isExpense: true), 
-      Category(id: 'cat_3', name: 'Ulaşım', icon: 'directions_bus', color: 0xFF2196F3, isExpense: true), 
-      Category(id: 'cat_4', name: 'Eğitim & Kırtasiye', icon: 'school', color: 0xFF3F51B5, isExpense: true), 
-      Category(id: 'cat_5', name: 'Fatura & Yurt', icon: 'receipt_long', color: 0xFFF44336, isExpense: true), 
-      Category(id: 'cat_6', name: 'Teknoloji & Oyun', icon: 'sports_esports', color: 0xFF673AB7, isExpense: true), 
-      Category(id: 'cat_7', name: 'Abonelikler', icon: 'subscriptions', color: 0xFF4CAF50, isExpense: true), 
-      Category(id: 'cat_8', name: 'Giyim & Bakım', icon: 'checkroom', color: 0xFFE91E63, isExpense: true), 
-      Category(id: 'cat_9', name: 'Diğer', icon: 'more_horiz', color: 0xFF9E9E9E, isExpense: true), 
+      Category(id: 'cat_1', name: 'Yemek & Market', icon: 'local_grocery_store', color: 0xFFFF9800, isExpense: true, order: 0), 
+      Category(id: 'cat_2', name: 'Kahve & Mekan', icon: 'local_cafe', color: 0xFF795548, isExpense: true, order: 1), 
+      Category(id: 'cat_3', name: 'Ulaşım', icon: 'directions_bus', color: 0xFF2196F3, isExpense: true, order: 2), 
+      Category(id: 'cat_4', name: 'Eğitim & Kırtasiye', icon: 'school', color: 0xFF3F51B5, isExpense: true, order: 3), 
+      Category(id: 'cat_5', name: 'Fatura & Yurt', icon: 'receipt_long', color: 0xFFF44336, isExpense: true, order: 4), 
+      Category(id: 'cat_6', name: 'Teknoloji & Oyun', icon: 'sports_esports', color: 0xFF673AB7, isExpense: true, order: 5), 
+      Category(id: 'cat_7', name: 'Abonelikler', icon: 'subscriptions', color: 0xFF4CAF50, isExpense: true, order: 6), 
+      Category(id: 'cat_8', name: 'Giyim & Bakım', icon: 'checkroom', color: 0xFFE91E63, isExpense: true, order: 7), 
+      Category(id: 'cat_9', name: 'Diğer', icon: 'more_horiz', color: 0xFF9E9E9E, isExpense: true, order: 8), 
 
       // GELİR KATEGORİLERİ
-      Category(id: 'inc_1', name: 'Harçlık', icon: 'savings', color: 0xFF4CAF50, isExpense: false), 
-      Category(id: 'inc_2', name: 'KYK Burs', icon: 'account_balance', color: 0xFF2196F3, isExpense: false), 
-      Category(id: 'inc_3', name: 'Maaş', icon: 'work', color: 0xFFFF9800, isExpense: false), 
-      Category(id: 'inc_4', name: 'Diğer', icon: 'more_horiz', color: 0xFF9E9E9E, isExpense: false), 
+      Category(id: 'inc_1', name: 'Harçlık', icon: 'savings', color: 0xFF4CAF50, isExpense: false, order: 0), 
+      Category(id: 'inc_2', name: 'KYK Burs', icon: 'account_balance', color: 0xFF2196F3, isExpense: false, order: 1), 
+      Category(id: 'inc_3', name: 'Maaş', icon: 'work', color: 0xFFFF9800, isExpense: false, order: 2), 
+      Category(id: 'inc_4', name: 'Diğer', icon: 'more_horiz', color: 0xFF9E9E9E, isExpense: false, order: 3), 
     ];
 
     for (var category in defaultCategories) {
@@ -193,9 +207,9 @@ class DatabaseHelper {
     List<Map<String, dynamic>> result;
     
     if (isExpense != null) {
-      result = await db.query('categories', where: 'isExpense = ?', whereArgs: [isExpense ? 1 : 0], orderBy: 'id ASC');
+      result = await db.query('categories', where: 'isExpense = ?', whereArgs: [isExpense ? 1 : 0], orderBy: 'categoryOrder ASC');
     } else {
-      result = await db.query('categories', orderBy: 'id ASC');
+      result = await db.query('categories', orderBy: 'categoryOrder ASC');
     }
 
     return result.map((json) => Category.fromMap(json)).toList();
@@ -209,6 +223,22 @@ class DatabaseHelper {
   Future<void> updateCategory(Category category) async {
     final db = await instance.database;
     await db.update('categories', category.toMap(), where: 'id = ?', whereArgs: [category.id]);
+  }
+
+  Future<void> updateCategoriesOrder(List<Category> categories) async {
+    final db = await instance.database;
+    final batch = db.batch();
+
+    for (var category in categories) {
+       batch.update(
+        'categories', 
+        {'categoryOrder': category.order}, 
+        where: 'id = ?', 
+        whereArgs: [category.id]
+      );
+    }
+
+    await batch.commit(noResult: true);
   }
 
   // SUBSCRIPTIONS

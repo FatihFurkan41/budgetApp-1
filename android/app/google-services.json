@@ -12,7 +12,20 @@
           "package_name": "com.example.deneme"
         }
       },
-      "oauth_client": [],
+      "oauth_client": [
+        {
+          "client_id": "522898099310-8i49b4mv51l2ikla8642d8943laje1fu.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.example.deneme",
+            "certificate_hash": "07b7045ef7c1ffff98349b0d53d00936d4eae40c"
+          }
+        },
+        {
+          "client_id": "522898099310-d3vv04s3als0j18spbdl955a3u39lg24.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
       "api_key": [
         {
           "current_key": "AIzaSyAXYfPFjU1LqXl_3EaCcW7-Au7CuXtk-ks"
@@ -20,7 +33,19 @@
       ],
       "services": {
         "appinvite_service": {
-          "other_platform_oauth_client": []
+          "other_platform_oauth_client": [
+            {
+              "client_id": "522898099310-d3vv04s3als0j18spbdl955a3u39lg24.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "522898099310-d9bef7901buuuu54gt16s5hkhg6124vj.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.example.deneme"
+              }
+            }
+          ]
         }
       }
     }

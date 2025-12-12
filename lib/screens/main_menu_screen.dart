@@ -5,6 +5,7 @@ import '../models/transaction.dart';
 import '../models/category.dart';
 import '../models/subscription.dart';
 import '../services/database_helper.dart';
+import '../services/notification_service.dart';
 import 'category_edit_screen.dart';
 
 class MainMenuScreen extends StatefulWidget {
@@ -182,7 +183,7 @@ class _MainMenuScreenState extends State<MainMenuScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(_isExpense ? 'Gider güncellendi' : 'Gelir güncellendi'),
-            backgroundColor: Colors.blue,
+            backgroundColor: const Color(0xFF197423),
             behavior: SnackBarBehavior.floating, // Yüzen snackbar daha güvenli
           ),
         );
@@ -203,10 +204,19 @@ class _MainMenuScreenState extends State<MainMenuScreen> {
           startDate: _selectedDate,
           frequency: _recurringFrequency,
           isExpense: _isExpense,
+          note: _noteController.text,
           isActive: true,
         );
         await DatabaseHelper.instance.insertSubscription(subscription);
         subscriptionId = subId;
+        
+        // Bildirim Planla
+        await NotificationService().scheduleSubscriptionNotification(
+          id: subId,
+          title: 'Ödeme Hatırlatması',
+          body: 'Yarın ${subscription.title} (${subscription.amount} TL) ödemen var.',
+          date: subscription.startDate,
+        );
       }
 
       // İşlemi ekle (abonelik ID'si ile birlikte)
@@ -257,7 +267,7 @@ class _MainMenuScreenState extends State<MainMenuScreen> {
     // Scaffold ekliyoruz çünkü bu ekran Takvimden push edildiğinde
     // parent Scaffold bulamıyor ve siyah ekran oluyor.
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       body: SafeArea(
         child: Column(
           children: [
@@ -279,7 +289,7 @@ class _MainMenuScreenState extends State<MainMenuScreen> {
                   // 1. Sabit Üst Bar (Toggle) - Scroll edilmez
                   Container(
                     padding: const EdgeInsets.all(16),
-                    color: Colors.white, // Arkaplan rengi, içerik kayarken karışmasın diye
+                    color: Theme.of(context).scaffoldBackgroundColor, // Arkaplan rengi, içerik kayarken karışmasın diye
                     child: GestureDetector(
                       onHorizontalDragEnd: (details) {
                         if (details.primaryVelocity != null) {
@@ -298,7 +308,9 @@ class _MainMenuScreenState extends State<MainMenuScreen> {
                       },
                       child: Container(
                         decoration: BoxDecoration(
-                          color: Colors.grey[200],
+                          color: Theme.of(context).brightness == Brightness.dark 
+                              ? Colors.grey[800] 
+                              : Colors.grey[200],
                           borderRadius: BorderRadius.circular(12),
                         ),
                         child: Row(
@@ -314,14 +326,14 @@ class _MainMenuScreenState extends State<MainMenuScreen> {
                                 child: Container(
                                   padding: const EdgeInsets.symmetric(vertical: 12),
                                   decoration: BoxDecoration(
-                                    color: _isExpense ? Colors.blue : Colors.transparent,
+                                    color: _isExpense ? const Color(0xFF197423) : Colors.transparent,
                                     borderRadius: BorderRadius.circular(12),
                                   ),
                                   child: Text(
                                     'Gider',
                                     textAlign: TextAlign.center,
                                     style: TextStyle(
-                                      color: _isExpense ? Colors.white : Colors.blue,
+                                      color: _isExpense ? Colors.white : const Color(0xFF197423),
                                       fontWeight: FontWeight.bold,
                                       fontSize: 16,
                                     ),
@@ -340,14 +352,14 @@ class _MainMenuScreenState extends State<MainMenuScreen> {
                                 child: Container(
                                   padding: const EdgeInsets.symmetric(vertical: 12),
                                   decoration: BoxDecoration(
-                                    color: !_isExpense ? Colors.blue : Colors.transparent,
+                                    color: !_isExpense ? const Color(0xFF197423) : Colors.transparent,
                                     borderRadius: BorderRadius.circular(12),
                                   ),
                                   child: Text(
                                     'Gelir',
                                     textAlign: TextAlign.center,
                                     style: TextStyle(
-                                      color: !_isExpense ? Colors.white : Colors.blue,
+                                      color: !_isExpense ? Colors.white : const Color(0xFF197423),
                                       fontWeight: FontWeight.bold,
                                       fontSize: 16,
                                     ),
@@ -423,6 +435,11 @@ class _MainMenuScreenState extends State<MainMenuScreen> {
                                     ),
                                   ],
                                 ),
+                                IconButton(
+                                  icon: const Icon(Icons.calendar_today, color: Colors.blue),
+                                  onPressed: _selectDate,
+                                  tooltip: 'Tarih Seç',
+                                ),
                               ],
                             ),
                           ),
@@ -489,7 +506,7 @@ class _MainMenuScreenState extends State<MainMenuScreen> {
                                 icon: const Icon(Icons.edit, size: 18),
                                 label: const Text(
                                   'Düzenle',
-                                  style: TextStyle(color: Colors.blue),
+                                  style: TextStyle(color: Color(0xFF197423)),
                                 ),
                               ),
                             ],
@@ -529,13 +546,13 @@ class _MainMenuScreenState extends State<MainMenuScreen> {
                                           child: Container(
                                             decoration: BoxDecoration(
                                               border: Border.all(
-                                                color: isSelected ? Colors.blue : Colors.grey[300]!,
+                                                color: isSelected ? const Color(0xFF197423) : Theme.of(context).dividerColor,
                                                 width: isSelected ? 2 : 1,
                                               ),
                                               borderRadius: BorderRadius.circular(12),
                                               color: isSelected
-                                                  ? Colors.blue.withOpacity(0.1)
-                                                  : Colors.white,
+                                                  ? const Color(0xFF197423).withOpacity(0.1)
+                                                  : Theme.of(context).cardColor,
                                             ),
                                             child: Column(
                                               mainAxisAlignment: MainAxisAlignment.center,
@@ -554,7 +571,7 @@ class _MainMenuScreenState extends State<MainMenuScreen> {
                                                     fontWeight: isSelected
                                                         ? FontWeight.bold
                                                         : FontWeight.normal,
-                                                    color: isSelected ? Colors.blue : Colors.black,
+                                                    color: isSelected ? const Color(0xFF197423) : Theme.of(context).textTheme.bodyMedium?.color,
                                                   ),
                                                   maxLines: 2,
                                                   overflow: TextOverflow.ellipsis,
@@ -606,7 +623,7 @@ class _MainMenuScreenState extends State<MainMenuScreen> {
                             child: ElevatedButton(
                               onPressed: () => _saveTransaction(context),
                               style: ElevatedButton.styleFrom(
-                                backgroundColor: Colors.blue,
+                                backgroundColor: const Color(0xFF197423),
                                 foregroundColor: Colors.white,
                                 shape: RoundedRectangleBorder(
                                   borderRadius: BorderRadius.circular(12),
