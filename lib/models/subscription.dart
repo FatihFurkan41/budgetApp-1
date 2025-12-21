@@ -41,7 +41,7 @@ class Subscription {
       title: map['title'],
       amount: map['amount'],
       categoryId: map['categoryId'],
-      startDate: DateTime.parse(map['startDate']),
+      startDate: DateTime.tryParse(map['startDate'] ?? '') ?? DateTime.now(),
       frequency: map['frequency'],
       isExpense: map['isExpense'] == 1,
       note: map['note'],

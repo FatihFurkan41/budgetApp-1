@@ -8,6 +8,9 @@ class DatabaseHelper {
   // Singleton Pattern
   static final DatabaseHelper instance = DatabaseHelper._init();
   static Database? _database;
+  
+  // Veritabanı değişikliği dinleyicisi (Sync için)
+  Function? onDatabaseChanged;
 
   DatabaseHelper._init();
 
@@ -178,6 +181,7 @@ class DatabaseHelper {
   Future<void> insertTransaction(Transaction transaction) async {
     final db = await instance.database;
     await db.insert('transactions', transaction.toMap(), conflictAlgorithm: ConflictAlgorithm.replace);
+    onDatabaseChanged?.call(); // Trigger sync
   }
 
   Future<List<Transaction>> getAllTransactions() async {
@@ -189,17 +193,20 @@ class DatabaseHelper {
   Future<void> updateTransaction(Transaction transaction) async {
     final db = await instance.database;
     await db.update('transactions', transaction.toMap(), where: 'id = ?', whereArgs: [transaction.id]);
+    onDatabaseChanged?.call();
   }
 
   Future<void> deleteTransaction(String id) async {
     final db = await instance.database;
     await db.delete('transactions', where: 'id = ?', whereArgs: [id]);
+    onDatabaseChanged?.call();
   }
 
   // CATEGORIES
   Future<void> insertCategory(Category category) async {
     final db = await instance.database;
     await db.insert('categories', category.toMap(), conflictAlgorithm: ConflictAlgorithm.replace);
+    onDatabaseChanged?.call();
   }
 
   Future<List<Category>> getAllCategories({bool? isExpense}) async {
@@ -218,11 +225,13 @@ class DatabaseHelper {
   Future<void> deleteCategory(String id) async {
     final db = await instance.database;
     await db.delete('categories', where: 'id = ?', whereArgs: [id]);
+    onDatabaseChanged?.call();
   }
 
   Future<void> updateCategory(Category category) async {
     final db = await instance.database;
     await db.update('categories', category.toMap(), where: 'id = ?', whereArgs: [category.id]);
+    onDatabaseChanged?.call();
   }
 
   Future<void> updateCategoriesOrder(List<Category> categories) async {
@@ -239,12 +248,14 @@ class DatabaseHelper {
     }
 
     await batch.commit(noResult: true);
+    onDatabaseChanged?.call();
   }
 
   // SUBSCRIPTIONS
   Future<void> insertSubscription(Subscription subscription) async {
     final db = await instance.database;
     await db.insert('subscriptions', subscription.toMap(), conflictAlgorithm: ConflictAlgorithm.replace);
+    onDatabaseChanged?.call();
   }
 
   Future<List<Subscription>> getAllSubscriptions({bool? isActive}) async {
@@ -264,10 +275,12 @@ class DatabaseHelper {
   Future<void> updateSubscription(Subscription subscription) async {
     final db = await instance.database;
     await db.update('subscriptions', subscription.toMap(), where: 'id = ?', whereArgs: [subscription.id]);
+    onDatabaseChanged?.call();
   }
 
   Future<void> deleteSubscription(String id) async {
     final db = await instance.database;
     await db.delete('subscriptions', where: 'id = ?', whereArgs: [id]);
+    onDatabaseChanged?.call();
   }
 }

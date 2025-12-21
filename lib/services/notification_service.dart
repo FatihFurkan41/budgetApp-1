@@ -2,7 +2,10 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:timezone/data/latest.dart' as tz;
 import 'package:timezone/timezone.dart' as tz;
 
+import 'package:flutter/material.dart' show Color; // Color kullanımı için
 import 'dart:io';
+import 'dart:math';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class NotificationService {
   static final NotificationService _instance = NotificationService._internal();
@@ -142,5 +145,118 @@ class NotificationService {
   Future<void> cancelNotification(String id) async {
     if (Platform.isWindows) return;
     await flutterLocalNotificationsPlugin.cancel(id.hashCode);
+  }
+
+
+  // --- YENİ EKLENEN KISIM: 7 Günlük Rastgele Bildirim Sistemi ---
+
+  final List<String> _dailyMessages = [
+    "Cebinde akrep mi var? Bugün bir şeyler harcadın mı? 🦂",
+    "Akşam oldu, günün özetini girmeyi unutma! 🌙",
+    "Kahve molası bitti mi? Harcamayı ekle hemen! ☕",
+    "Bugün tasarruf günün müydü yoksa? 🤔",
+    "Harcamaların kontrol altında mı? Bir bak istersen. 🧐",
+    "Kuruş kuruş birikir, damlaya damlaya göl olur! 💧",
+    "Bugün cüzdanına ne kadar iyi davrandın? 💸",
+  ];
+
+  static const String _prefNotificationsEnabled = 'notifications_enabled';
+
+  // Bildirimleri aç/kapa
+  Future<void> toggleNotifications(bool enabled) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_prefNotificationsEnabled, enabled);
+
+    if (enabled) {
+      await scheduleSevenDayNotifications();
+    } else {
+      await _cancelDailyNotifications();
+    }
+  }
+
+
+
+  // Bildirim durumu açık mı?
+  Future<bool> isNotificationsEnabled() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getBool(_prefNotificationsEnabled) ?? true;
+  }
+
+  // 7 günlük döngüyü kur
+  Future<void> scheduleSevenDayNotifications() async {
+    // Windows check
+    if (Platform.isWindows) return;
+
+    // Kullanıcı kapatmışsa kurma
+    if (!await isNotificationsEnabled()) return;
+
+    // Önce eskileri temizle (sadece bizim günlükleri)
+    await _cancelDailyNotifications();
+
+    final random = Random();
+    final now = DateTime.now();
+
+    // 7 gün boyunca (bugün dahil)
+    for (int i = 0; i < 7; i++) {
+      // 09:00 ile 22:00 arası rastgele saat
+      final hour = 9 + random.nextInt(14); 
+      final minute = random.nextInt(60);
+
+      // Gün: Bugün + i gün
+      final scheduledDateCandidate = DateTime(
+        now.year,
+        now.month,
+        now.day,
+        hour,
+        minute,
+      ).add(Duration(days: i));
+      
+      // Eğer seçilen zaman geçmişteyse (örneğin bugün sabah 09:00 seçildi ama saat 15:00),
+      // bu günü pas geçebiliriz veya yarına atabiliriz. 
+      // Basitlik adına: Geçmişteyse kurma.
+      if (scheduledDateCandidate.isBefore(now)) {
+        continue;
+      }
+      
+      // Rastgele mesaj seç
+      final message = _dailyMessages[random.nextInt(_dailyMessages.length)];
+
+      // ID: 100 + i (101..107)
+      final id = 100 + i;
+
+      await flutterLocalNotificationsPlugin.zonedSchedule(
+        id,
+        'Hatırlatma',
+        message,
+        tz.TZDateTime.from(scheduledDateCandidate, tz.local),
+        const NotificationDetails(
+          android: AndroidNotificationDetails(
+            'daily_reminders',
+            'Günlük Hatırlatmalar',
+            channelDescription: 'Gelir/Gider ekleme hatırlatmaları',
+            importance: Importance.max,
+            priority: Priority.high,
+            icon: '@mipmap/launcher_icon',
+            largeIcon: DrawableResourceAndroidBitmap('@mipmap/launcher_icon'),
+            color: Color(0xFF197423),
+          ),
+          iOS: DarwinNotificationDetails(),
+        ),
+        androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
+        uiLocalNotificationDateInterpretation:
+            UILocalNotificationDateInterpretation.absoluteTime,
+      );
+
+      // Debug log (gerekirse console'da görebilmek için)
+      // print("Bildirim kuruldu: ID=$id, Saat=$scheduledDate, Mesaj=$message");
+    }
+  }
+
+  Future<void> _cancelDailyNotifications() async {
+    if (Platform.isWindows) return;
+    // 7 gün için ayırdığımız ID'leri iptal et (0..6 veya 1..7 fark etmez, aralığı geniş tutalım)
+    for (int i = 0; i <= 10; i++) {
+      await flutterLocalNotificationsPlugin.cancel(100 + i);
+    }
   }
 }

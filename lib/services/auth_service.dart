@@ -48,6 +48,9 @@ class AuthService {
         debugPrint("Güncel veriler buluta yedekleniyor...");
         await SyncService().backupLocalToCloud(userCredential.user!.uid);
         debugPrint("Otomatik yedekleme tamamlandı.");
+        
+        // Real-time dinlemeyi başlat
+        SyncService().startListeningWith(userCredential.user!.uid);
       }
 
       return userCredential.user;
@@ -59,6 +62,9 @@ class AuthService {
 
   // Çıkış Yap
   Future<void> signOut() async {
+    // Dinlemeyi durdur
+    SyncService().stopListening();
+    
     await _googleSignIn.signOut();
     await _auth.signOut();
   }

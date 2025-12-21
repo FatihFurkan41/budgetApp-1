@@ -39,7 +39,7 @@ class Transaction {
       id: map['id'],
       title: map['title'],
       amount: map['amount'],
-      date: DateTime.parse(map['date']),
+      date: DateTime.tryParse(map['date'] ?? '') ?? DateTime.now(),
       isExpense: map['isExpense'] == 1,
       categoryId: map['categoryId'],
       note: map['note'],

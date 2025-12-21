@@ -44,54 +44,23 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFF007AFF), // Mavi arka plan
+      backgroundColor: const Color(0xFF197423), // Tema rengi (Yeşil)
       body: SafeArea(
         child: Column(
           children: [
             // Üst boşluk
             const Spacer(),
             
-            // Kumbara ikonu
-            Center(
-              child: Container(
-                width: 200,
-                height: 200,
-                decoration: BoxDecoration(
-                  color: Colors.white.withOpacity(0.2),
-                  shape: BoxShape.circle,
-                ),
-                child: const Icon(
-                  Icons.savings,
-                  size: 120,
-                  color: Colors.white,
-                ),
-              ),
-            ),
-            
-            const SizedBox(height: 40),
-            
-            // Başlık
-            const Text(
-              'Bütçe Takibine\nHoş Geldiniz!',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 28,
-                fontWeight: FontWeight.bold,
-                color: Colors.white,
-              ),
-            ),
-            
-            const SizedBox(height: 20),
-            
-            // Açıklama metni
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 40),
+            // Ortalanmış Başlık
+            const Center(
               child: Text(
-                'Gelir ve giderlerinizi kolayca takip edin, bütçenizi yönetin.',
-                textAlign: TextAlign.center,
+                'Cepp',
                 style: TextStyle(
-                  fontSize: 16,
-                  color: Colors.white.withOpacity(0.9),
+                  fontSize: 64, // Büyük ve belirgin
+                  fontWeight: FontWeight.w900, // Kalın font
+                  color: Colors.white,
+                  letterSpacing: 2.0, // Harf aralığı
+                  fontFamily: 'Roboto', // Varsa özel font
                 ),
               ),
             ),

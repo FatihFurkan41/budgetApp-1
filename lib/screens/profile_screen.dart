@@ -4,6 +4,7 @@ import '../services/auth_service.dart';
 import '../services/auth_service.dart';
 import '../services/sync_service.dart';
 import '../services/theme_service.dart';
+import '../services/notification_service.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -110,6 +111,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               ),
             ),
             const SizedBox(height: 32),
+            _buildNotificationSettingsCard(),
             _buildThemeSettingsCard(),
           ],
         ),
@@ -150,6 +152,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
               onTap: _isSyncing ? null : () => _syncData(user.uid),
             ),
           ),
+
+          // Bildirim Ayarları
+          _buildNotificationSettingsCard(),
 
           // Tema Ayarları Kartı
           _buildThemeSettingsCard(),
@@ -226,6 +231,31 @@ class _ProfileScreenState extends State<ProfileScreen> {
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _buildNotificationSettingsCard() {
+    return Card(
+      margin: const EdgeInsets.symmetric(vertical: 8),
+      child: FutureBuilder<bool>(
+        future: NotificationService().isNotificationsEnabled(),
+        builder: (context, snapshot) {
+          final isEnabled = snapshot.data ?? true;
+          return SwitchListTile(
+            title: const Text('Günlük Bildirimler'),
+            subtitle: const Text('Rastgele motivasyon ve hatırlatmalar al.'),
+            secondary: Icon(
+              isEnabled ? Icons.notifications_active : Icons.notifications_off,
+              color: isEnabled ? Colors.amber : Colors.grey,
+            ),
+            value: isEnabled,
+            onChanged: (value) async {
+              await NotificationService().toggleNotifications(value);
+              setState(() {}); // UI'ı güncelle
+            },
+          );
+        },
       ),
     );
   }

@@ -7,6 +7,9 @@ import '../services/auth_service.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'subscriptions_screen.dart';
 
+import '../services/voice_service.dart';
+import '../services/ai_service.dart';
+
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
 
@@ -17,11 +20,17 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   List<Transaction> _transactions = [];
   bool _isLoading = true;
+  
+  // Voice & AI
+  final VoiceService _voiceService = VoiceService();
+  final AIService _aiService = AIService();
+  bool _isListening = false;
 
   @override
   void initState() {
     super.initState();
     _refreshTransactions(); // Uygulama açılınca verileri çek
+    _voiceService.init(); // Ses servisini başlat
   }
 
   // Veritabanından verileri okuyup listeyi güncelleme
@@ -37,13 +46,14 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   // Yeni işlem ekleme
-  Future<void> _addNewTransaction(String title, double amount, DateTime chosenDate, bool isExpense) async {
+  Future<void> _addNewTransaction(String title, double amount, DateTime chosenDate, bool isExpense, {String? categoryId}) async {
     final newTx = Transaction(
       id: const Uuid().v4(),
       title: title,
       amount: amount,
       date: chosenDate,
       isExpense: isExpense,
+      categoryId: categoryId,
     );
 
     // Veritabanına yaz
@@ -53,13 +63,147 @@ class _HomeScreenState extends State<HomeScreen> {
     _refreshTransactions();
   }
 
+  // Sesli Komut İşleme
+  void _startVoiceCommand() {
+    showModalBottomSheet(
+      context: context,
+      isDismissible: false,
+      builder: (ctx) {
+        return StatefulBuilder(
+          builder: (context, setModalState) {
+            return Container(
+              padding: const EdgeInsets.all(24),
+              height: 250,
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  AvatarGlow( // Efekt için (Basit bir ikon şimdilik)
+                    child: Icon(
+                      Icons.mic,
+                      size: 64,
+                      color: _isListening ? Colors.red : Colors.grey,
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+                  Text(
+                    _isListening ? "Dinliyor..." : "İşleniyor...",
+                    style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                  ),
+                  const SizedBox(height: 10),
+                  const Text(
+                    "Örnek: 'Marketten 150 liraya alışveriş yaptım'",
+                    style: TextStyle(color: Colors.grey),
+                  ),
+                ],
+              ),
+            );
+          }
+        );
+      }
+    );
+
+    _voiceService.startListening(
+      onListeningChanged: (isListening) {
+        setState(() => _isListening = isListening);
+        // Modal içini güncellemek için global bir state yönetimi gerekir ama
+        // Basitlik adına modalı kapatıp işlemi arkada yapacağız veya
+        // akış bitince modal kapanacak.
+      },
+      onResult: (text) async {
+        Navigator.pop(context); // Dinleme bitince modalı kapat
+        _processVoiceText(text);
+      },
+    );
+  }
+
+  Future<void> _processVoiceText(String text) async {
+    if (text.isEmpty) return;
+
+    // Loading göster
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => const Center(child: CircularProgressIndicator()),
+    );
+
+    try {
+      final result = await _aiService.parseTransactionFromText(text);
+      Navigator.pop(context); // Loading kapa
+
+      if (result == null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Anlaşılamadı, tekrar deneyin.')),
+        );
+        return;
+      }
+
+      // Onay Diyalogu
+      _showConfirmationDialog(result);
+
+    } catch (e) {
+      Navigator.pop(context);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Hata: $e')),
+      );
+    }
+  }
+
+  void _showConfirmationDialog(Map<String, dynamic> data) async {
+    final title = data['title'] ?? 'Bilinmeyen Harcama';
+    final amount = (data['amount'] as num).toDouble();
+    final isExpense = data['isExpense'] ?? true;
+    final categoryName = data['category'] ?? 'Diğer';
+    
+    // Kategori eşleştirme (Basitçe isme göre ilk bulunanı alalım veya Diğer yapalım)
+    // Gerçek uygulamada daha zeki bir eşleştirme gerekir.
+    final categories = await DatabaseHelper.instance.getAllCategories(isExpense: isExpense);
+    String? categoryId;
+    
+    // Basit eşleştirme
+    for(var cat in categories) {
+      if (cat.name.toLowerCase().contains(categoryName.toString().toLowerCase())) {
+        categoryId = cat.id;
+        break;
+      }
+    }
+    // Bulamazsa 'Diğer' veya null (DatabaseHelper null ise Diğer atayabilir)
+
+    showDialog(
+      context: context, 
+      builder: (ctx) => AlertDialog(
+        title: const Text('Bunu mu demek istedin?'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Başlık: $title'),
+            Text('Tutar: ₺$amount'),
+            Text('Tür: ${isExpense ? "Gider" : "Gelir"}'),
+            Text('Kategori: $categoryName'),
+          ],
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('İptal')),
+          ElevatedButton(
+            onPressed: () {
+              _addNewTransaction(title, amount, DateTime.now(), isExpense, categoryId: categoryId);
+              Navigator.pop(ctx);
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(content: Text('Kaydedildi! 🚀')),
+              );
+            }, 
+            child: const Text('Kaydet')
+          ),
+        ],
+      )
+    );
+  }
+
   // İşlem silme
   Future<void> _deleteTransaction(String id) async {
     await DatabaseHelper.instance.deleteTransaction(id);
     _refreshTransactions();
   }
-
-
 
   // Toplam bakiyeyi hesaplama
   double get _totalBalance {
@@ -82,15 +226,19 @@ class _HomeScreenState extends State<HomeScreen> {
         centerTitle: true,
         backgroundColor: const Color(0xFF197423).withOpacity(0.1),
       ),
+      floatingActionButton: FloatingActionButton(
+        onPressed: _startVoiceCommand,
+        backgroundColor: const Color(0xFF197423),
+        child: const Icon(Icons.mic, size: 30, color: Colors.white),
+      ),
       body: _isLoading 
         ? const Center(child: CircularProgressIndicator()) 
         : Column(
         children: [
-          // 0. Uyarı Kartı (Verilerini Kaybetme)
+          // 0. Uyarı Kartı
           StreamBuilder<User?>(
             stream: AuthService().userChanges,
             builder: (context, snapshot) {
-              // Eğer kullanıcı giriş YAPMAMIŞSA göster
               if (!snapshot.hasData) {
                 return Container(
                   width: double.infinity,
@@ -127,13 +275,6 @@ class _HomeScreenState extends State<HomeScreen> {
                       ),
                       TextButton(
                         onPressed: () {
-                          // Profil Sekmesine Git (index 4)
-                          // MainScreen'e erişmemiz lazım, ama context'ten bunu bulmak zor olabilir.
-                          // Basitçe: O sayfaya Navigate yapalım veya kullanıcıya Profile gitmesini söyleyelim.
-                          // VEYA: MainScreen state'ini bulabilirsek.
-                          // Şimdilik Context'in atası MainScreenState ise?
-                          // Profil Sekmesine Git
-                          // Basit çözüm: Kullanıcıya mesaj verelim
                           ScaffoldMessenger.of(context).showSnackBar(
                              const SnackBar(content: Text('Lütfen Profil sekmesinden giriş yapın.')),
                           );
@@ -158,7 +299,11 @@ class _HomeScreenState extends State<HomeScreen> {
                 children: [
                   Text(
                 "Toplam Bakiye: ₺${_totalBalance.toStringAsFixed(2)}", 
-                style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+                style: TextStyle(
+                  fontSize: 20, 
+                  fontWeight: FontWeight.bold,
+                  color: _totalBalance < 0 ? Colors.red : Colors.green, // Duruma göre renk
+                ),
               ),
               const SizedBox(height: 16),
               ElevatedButton.icon(
@@ -246,6 +391,24 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ],
       ),
+    );
+  }
+}
+
+// Avatar Glow efekti için (Basit bir ikon wrapper)
+class AvatarGlow extends StatelessWidget {
+  final Widget child;
+  const AvatarGlow({required this.child, super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: Colors.red.withOpacity(0.1),
+      ),
+      child: child,
     );
   }
 }

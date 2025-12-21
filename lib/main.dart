@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:flutter_dotenv/flutter_dotenv.dart';
 import './screens/home_screen.dart';
 import './screens/onboarding_screen.dart';
 import './screens/main_menu_screen.dart';
@@ -13,6 +14,9 @@ import 'package:firebase_core/firebase_core.dart'; // Bunu eklemeyi unutma
 import 'firebase_options.dart'; // Oluşturulan dosyayı import et
 import 'services/notification_service.dart';
 import 'services/theme_service.dart';
+import 'services/database_helper.dart'; // DB erişimi için
+import 'services/auth_service.dart'; // Auth erişimi için
+import 'services/sync_service.dart'; // Sync erişimi için
 
 
 
@@ -56,10 +60,32 @@ class _AppInitializerState extends State<AppInitializer> {
         options: DefaultFirebaseOptions.currentPlatform,
       );
 
+      // Environment variables yükle
+      await dotenv.load(fileName: ".env");
+
       // 3. Bildirim servisini başlat
       await NotificationService().init();
+      await NotificationService().scheduleSevenDayNotifications();
       
-      // 4. Temayı yükle
+      await NotificationService().scheduleSevenDayNotifications();
+      
+      // 4. Veritabanı Sync Listener'ı kur (Auto-Backup)
+      DatabaseHelper.instance.onDatabaseChanged = () async {
+         final user = AuthService().currentUser;
+         if (user != null) {
+           debugPrint("Veritabanı değişti, otomatik yedekleme başlatılıyor...@${DateTime.now()}");
+           await SyncService().backupLocalToCloud(user.uid);
+         }
+      };
+
+      // 5. Eğer kullanıcı zaten giriş yapmışsa, Real-time Listener'ı başlat
+      final user = AuthService().currentUser;
+      if (user != null) {
+         debugPrint("Kullanıcı aktif, Real-time Sync başlatılıyor...");
+         SyncService().startListeningWith(user.uid);
+      }
+
+      // 6. Temayı yükle
       final themeService = ThemeService();
       await themeService.loadTheme();
 
@@ -219,16 +245,11 @@ class _OnboardingCheckerState extends State<OnboardingChecker> {
   }
 
   Future<void> _checkOnboardingStatus() async {
-    final prefs = await SharedPreferences.getInstance();
-    final onboardingCompleted = prefs.getBool('onboarding_completed') ?? false;
-    
-    // İzin iste (Async olarak arka planda çalışsın, beklemeye gerek yok veya beklenebilir)
-    // Kullanıcıya hemen sormak yerine onboarding bitince veya ana ekrana geçince sormak daha iyi UX olabilir
-    // Ancak acil fix için burada çağırıyoruz.
+    // Bildirim izni iste
     NotificationService().requestPermissions();
 
     setState(() {
-      _showOnboarding = !onboardingCompleted;
+      _showOnboarding = true; // Her zaman splash/onboarding ekranını göster
       _isLoading = false;
     });
   }
