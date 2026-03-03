@@ -186,7 +186,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                           ),
                           const SizedBox(width: 8),
                           if (isGhost)
-                             const Icon(Icons.add_circle_outline, color: Colors.blue) 
+                             const Icon(Icons.add_circle_outline, color: Colors.green) 
                           else
                              Icon(Icons.chevron_right, color: Colors.grey[400]),
                         ],
@@ -281,11 +281,11 @@ class _CalendarScreenState extends State<CalendarScreen> {
                   // Tasarım
                   calendarStyle: CalendarStyle(
                     todayDecoration: BoxDecoration(
-                      color: Colors.blue.withOpacity(0.5),
+                      color: Colors.green.withOpacity(0.5),
                       shape: BoxShape.circle,
                     ),
                     selectedDecoration: const BoxDecoration(
-                      color: Colors.blue,
+                      color: Colors.green,
                       shape: BoxShape.circle,
                     ),
                     markerDecoration: const BoxDecoration(
@@ -323,7 +323,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             if (hasGhost)
-                               Icon(Icons.access_time, size: 8, color: Colors.blue.withOpacity(0.7)),
+                               Icon(Icons.access_time, size: 8, color: Colors.green.withOpacity(0.7)),
                             if (income > 0)
                               Text(
                                 '${income.toInt()}₺', 

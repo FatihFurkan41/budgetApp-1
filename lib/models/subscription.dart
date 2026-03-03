@@ -39,7 +39,7 @@ class Subscription {
     return Subscription(
       id: map['id'],
       title: map['title'],
-      amount: map['amount'],
+      amount: (map['amount'] as num).toDouble(),
       categoryId: map['categoryId'],
       startDate: DateTime.tryParse(map['startDate'] ?? '') ?? DateTime.now(),
       frequency: map['frequency'],

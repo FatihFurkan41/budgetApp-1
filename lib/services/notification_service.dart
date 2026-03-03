@@ -1,6 +1,7 @@
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:timezone/data/latest.dart' as tz;
 import 'package:timezone/timezone.dart' as tz;
+import 'package:flutter_timezone/flutter_timezone.dart';
 
 import 'package:flutter/material.dart' show Color; // Color kullanımı için
 import 'dart:io';
@@ -19,12 +20,11 @@ class NotificationService {
     // Zaman dilimi verilerini yükle
     tz.initializeTimeZones();
     
-    // Cihazın yerel zaman dilimini al (Opsiyonel ama önerilir)
-    // final String timeZoneName = await FlutterTimezone.getLocalTimezone();
-    // tz.setLocalLocation(tz.getLocation(timeZoneName));
-    // Not: flutter_timezone paketi eklemedik, o yüzden şimdilik varsayılanı kullanacağız
-    // veya basitçe 'Europe/Istanbul' diyebiliriz eğer hedef kitle orasıysa.
-    // Ancak en doğrusu cihaz saatini kullanmaktır. Basitlik için varsayılanda bırakalım.
+    // Cihazın yerel zaman dilimini al
+    final timeZoneInfo = await FlutterTimezone.getLocalTimezone();
+    final String timeZoneName = timeZoneInfo.identifier;
+        
+    tz.setLocalLocation(tz.getLocation(timeZoneName));
 
     const AndroidInitializationSettings initializationSettingsAndroid =
         AndroidInitializationSettings('@mipmap/launcher_icon');
@@ -58,6 +58,7 @@ class NotificationService {
               AndroidFlutterLocalNotificationsPlugin>();
               
       await androidImplementation?.requestNotificationsPermission();
+      await androidImplementation?.requestExactAlarmsPermission();
     } else if (Platform.isIOS) {
       await flutterLocalNotificationsPlugin
           .resolvePlatformSpecificImplementation<
@@ -93,12 +94,12 @@ class NotificationService {
     // Tarihi, bildirim atılacak zamana çekelim (1 gün önce)
     DateTime scheduledDate = date.subtract(const Duration(days: 1));
     
-    // Saat 10:00 yapalım
+    // Saat 15:00 yapalım
     scheduledDate = DateTime(
       scheduledDate.year,
       scheduledDate.month,
       scheduledDate.day,
-      10,
+      15,
       0,
     );
 
@@ -158,6 +159,12 @@ class NotificationService {
     "Harcamaların kontrol altında mı? Bir bak istersen. 🧐",
     "Kuruş kuruş birikir, damlaya damlaya göl olur! 💧",
     "Bugün cüzdanına ne kadar iyi davrandın? 💸",
+    "Mutfak alışverişi mi yaptın yoksa dışarıda mı yedin? Not etmeyi unutma! 🛒",
+    "Algoritman şaşmasın, bütçen sarsılmasın. Verileri görelim. 📊",
+    "Harcamaları girmeyince para eksilmiyor sanıyorsun ama biz görüyoruz... 👁️",
+    "Cüzdanınla aran nasıl? Bugün birbirinizi üzdünüz mü? 💔",
+    "Paralar nereye gidiyor? Sherlock Holmes gibi izini sürelim. 🕵️‍♂️",
+    "Zengin olma yolunda ilk adım: Bu bildirime tıklayıp harcamayı girmek! 🚀",
   ];
 
   static const String _prefNotificationsEnabled = 'notifications_enabled';
@@ -198,8 +205,8 @@ class NotificationService {
 
     // 7 gün boyunca (bugün dahil)
     for (int i = 0; i < 7; i++) {
-      // 09:00 ile 22:00 arası rastgele saat
-      final hour = 9 + random.nextInt(14); 
+      // 17:00 ile 22:00 arası rastgele saat
+      final hour = 17 + random.nextInt(5); 
       final minute = random.nextInt(60);
 
       // Gün: Bugün + i gün

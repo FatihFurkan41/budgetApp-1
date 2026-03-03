@@ -1,0 +1,9 @@
+Analyzing home_screen.dart...
+
+warning - home_screen.dart:6:8 - Unused import: '../models/category.dart'. Try removing the import directive. - unused_import
+warning - home_screen.dart:88:16 - The declaration '_addNewTransaction' isn't referenced. Try removing the declaration of '_addNewTransaction'. - unused_element
+   info - home_screen.dart:192:50 - 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss. Try replacing the use of the deprecated member with the replacement. - deprecated_member_use
+   info - home_screen.dart:209:47 - 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss. Try replacing the use of the deprecated member with the replacement. - deprecated_member_use
+   info - home_screen.dart:370:31 - 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss. Try replacing the use of the deprecated member with the replacement. - deprecated_member_use
+
+5 issues found.

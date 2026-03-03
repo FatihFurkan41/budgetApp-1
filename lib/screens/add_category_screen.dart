@@ -18,7 +18,7 @@ class AddCategoryScreen extends StatefulWidget {
 class _AddCategoryScreenState extends State<AddCategoryScreen> {
   final _nameController = TextEditingController();
   String _selectedIcon = 'category';
-  int _selectedColor = 0xFF2196F3; // Varsayılan mavi
+  int _selectedColor = 0xFF4CAF50; // Varsayılan yeşil
   final _searchController = TextEditingController();
 
   final List<Map<String, dynamic>> _availableIcons = [
@@ -184,17 +184,17 @@ class _AddCategoryScreenState extends State<AddCategoryScreen> {
                   child: Container(
                     decoration: BoxDecoration(
                       border: Border.all(
-                        color: isSelected ? Colors.blue : Colors.grey[300]!,
+                        color: isSelected ? Colors.green : Colors.grey[300]!,
                         width: isSelected ? 2 : 1,
                       ),
                       borderRadius: BorderRadius.circular(8),
                       color: isSelected
-                          ? Colors.blue.withOpacity(0.1)
+                          ? Colors.green.withOpacity(0.1)
                           : Colors.white,
                     ),
                     child: Icon(
                       iconData['icon'] as IconData,
-                      color: isSelected ? Colors.blue : Colors.grey[600],
+                      color: isSelected ? Colors.green : Colors.grey[600],
                     ),
                   ),
                 );
@@ -255,7 +255,7 @@ class _AddCategoryScreenState extends State<AddCategoryScreen> {
               child: ElevatedButton(
                 onPressed: _saveCategory,
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.blue,
+                  backgroundColor: Colors.green,
                   foregroundColor: Colors.white,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(12),

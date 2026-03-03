@@ -10,6 +10,7 @@ class CategoryDetailScreen extends StatefulWidget {
   final String categoryName;
   final DateTime date;
   final bool isMonthView; // true: Aylık, false: Yıllık
+  final bool isExpense;
 
   const CategoryDetailScreen({
     super.key,
@@ -17,6 +18,7 @@ class CategoryDetailScreen extends StatefulWidget {
     required this.categoryName,
     required this.date,
     required this.isMonthView,
+    required this.isExpense,
   });
 
   @override
@@ -99,14 +101,14 @@ class _CategoryDetailScreenState extends State<CategoryDetailScreen> {
                   child: Column(
                     children: [
                       Text(
-                        'Toplam Harcama', 
-                        style: TextStyle(color: Colors.blue[800], fontSize: 14),
+                        widget.isExpense ? 'Toplam Harcama' : 'Toplam Gelir', 
+                        style: TextStyle(color: widget.isExpense ? Colors.red[800] : Colors.green[800], fontSize: 14),
                       ),
                       const SizedBox(height: 8),
                       Text(
                         '₺${_totalAmount.toStringAsFixed(2)}',
                         style: TextStyle(
-                          color: Colors.blue[900],
+                          color: widget.isExpense ? Colors.red[900] : Colors.green[900],
                           fontSize: 24,
                           fontWeight: FontWeight.bold,
                         ),
@@ -131,9 +133,9 @@ class _CategoryDetailScreenState extends State<CategoryDetailScreen> {
                               title: Text(tx.note?.isNotEmpty == true ? tx.note! : tx.title),
                               subtitle: Text(DateFormat('d MMMM, HH:mm', 'tr').format(tx.date)),
                               trailing: Text(
-                                '-₺${tx.amount.toStringAsFixed(0)}',
-                                style: const TextStyle(
-                                  color: Colors.red,
+                                '${widget.isExpense ? '-' : '+'}₺${tx.amount.toStringAsFixed(0)}',
+                                style: TextStyle(
+                                  color: widget.isExpense ? Colors.red : Colors.green,
                                   fontWeight: FontWeight.bold,
                                   fontSize: 16,
                                 ),
