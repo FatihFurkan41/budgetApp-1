@@ -3,6 +3,7 @@ import 'package:path/path.dart';
 import '../models/transaction.dart';
 import '../models/category.dart';
 import '../models/subscription.dart';
+import '../models/investment.dart';
 
 class DatabaseHelper {
   // Singleton Pattern
@@ -26,7 +27,7 @@ class DatabaseHelper {
 
     return await openDatabase(
       path, 
-      version: 9, 
+      version: 12, // Version 12'ye yükseltildi (Yatırımlar eklendi)
       onCreate: _createDB,
       onUpgrade: _upgradeDB,
     );
@@ -58,7 +59,8 @@ class DatabaseHelper {
         icon $textType,
         color $boolType,
         isExpense $boolType,
-        categoryOrder INTEGER DEFAULT 0
+        categoryOrder INTEGER DEFAULT 0,
+        budgetLimit REAL DEFAULT 0
       )
     ''');
     
@@ -73,6 +75,24 @@ class DatabaseHelper {
         isExpense $boolType,
         note $textType,
         isActive $boolType
+      )
+    ''');
+    
+    await db.execute('''
+      CREATE TABLE investments (
+        id $idType,
+        name $textType,
+        symbol $textType,
+        amount $realType,
+        averageCost $realType
+      )
+    ''');
+
+    // SİLİNENLER TABLOSU (Sync için)
+    await db.execute('''
+      CREATE TABLE deleted_items (
+        id $idType,
+        collection $textType
       )
     ''');
 
@@ -150,6 +170,37 @@ class DatabaseHelper {
         await db.execute('ALTER TABLE categories ADD COLUMN categoryOrder INTEGER DEFAULT 0');
       } catch (e) { }
     }
+
+    if (oldVersion < 10) {
+      try {
+        await db.execute('ALTER TABLE categories ADD COLUMN budgetLimit REAL DEFAULT 0');
+      } catch (e) { }
+    }
+
+    if (oldVersion < 11) {
+      try {
+        await db.execute('''
+          CREATE TABLE deleted_items (
+            id TEXT PRIMARY KEY,
+            collection TEXT NOT NULL
+          )
+        ''');
+      } catch (e) { }
+    }
+    
+    if (oldVersion < 12) {
+      try {
+        await db.execute('''
+          CREATE TABLE investments (
+            id TEXT PRIMARY KEY,
+            name TEXT NOT NULL,
+            symbol TEXT NOT NULL,
+            amount REAL NOT NULL,
+            averageCost REAL NOT NULL
+          )
+        ''');
+      } catch (e) { }
+    }
   }
 
   Future<void> _insertDefaultCategories(Database db) async {
@@ -198,7 +249,16 @@ class DatabaseHelper {
 
   Future<void> deleteTransaction(String id) async {
     final db = await instance.database;
-    await db.delete('transactions', where: 'id = ?', whereArgs: [id]);
+    await db.transaction((txn) async {
+      // Önce silinenler tablosuna kaydet
+      await txn.insert('deleted_items', {
+        'id': id,
+        'collection': 'transactions'
+      }, conflictAlgorithm: ConflictAlgorithm.replace);
+
+      // Sonra asıl tablodan sil
+      await txn.delete('transactions', where: 'id = ?', whereArgs: [id]);
+    });
     onDatabaseChanged?.call();
   }
 
@@ -224,7 +284,14 @@ class DatabaseHelper {
 
   Future<void> deleteCategory(String id) async {
     final db = await instance.database;
-    await db.delete('categories', where: 'id = ?', whereArgs: [id]);
+    await db.transaction((txn) async {
+      await txn.insert('deleted_items', {
+        'id': id,
+        'collection': 'categories'
+      }, conflictAlgorithm: ConflictAlgorithm.replace);
+
+      await txn.delete('categories', where: 'id = ?', whereArgs: [id]);
+    });
     onDatabaseChanged?.call();
   }
 
@@ -280,7 +347,76 @@ class DatabaseHelper {
 
   Future<void> deleteSubscription(String id) async {
     final db = await instance.database;
-    await db.delete('subscriptions', where: 'id = ?', whereArgs: [id]);
+    await db.transaction((txn) async {
+      await txn.insert('deleted_items', {
+        'id': id,
+        'collection': 'subscriptions'
+      }, conflictAlgorithm: ConflictAlgorithm.replace);
+      
+      await txn.delete('subscriptions', where: 'id = ?', whereArgs: [id]);
+    });
+    onDatabaseChanged?.call();
+  }
+
+  // INVESTMENTS
+  Future<void> insertInvestment(Investment investment) async {
+    final db = await instance.database;
+    await db.insert('investments', investment.toMap(), conflictAlgorithm: ConflictAlgorithm.replace);
+    onDatabaseChanged?.call();
+  }
+
+  Future<List<Investment>> getAllInvestments() async {
+    final db = await instance.database;
+    final result = await db.query('investments', orderBy: 'name ASC');
+    return result.map((json) => Investment.fromMap(json)).toList();
+  }
+
+  Future<void> updateInvestment(Investment investment) async {
+    final db = await instance.database;
+    await db.update('investments', investment.toMap(), where: 'id = ?', whereArgs: [investment.id]);
+    onDatabaseChanged?.call();
+  }
+
+  Future<void> deleteInvestment(String id) async {
+    final db = await instance.database;
+    await db.transaction((txn) async {
+      await txn.insert('deleted_items', {
+        'id': id,
+        'collection': 'investments'
+      }, conflictAlgorithm: ConflictAlgorithm.replace);
+      
+      await txn.delete('investments', where: 'id = ?', whereArgs: [id]);
+    });
+    onDatabaseChanged?.call();
+  }
+
+  // DELETED ITEMS (SYNC HELPER)
+  Future<List<Map<String, dynamic>>> getDeletedItems() async {
+    final db = await instance.database;
+    return await db.query('deleted_items');
+  }
+
+  Future<void> clearDeletedItems(List<String> ids) async {
+    final db = await instance.database;
+    await db.transaction((txn) async {
+      for (var id in ids) {
+        await txn.delete('deleted_items', where: 'id = ?', whereArgs: [id]);
+      }
+    });
+  }
+
+  // UYGULAMA VERILERINI SIFIRLA (ÇIKIŞ YAPILDIĞINDA)
+  Future<void> clearAllData() async {
+    final db = await instance.database;
+    await db.transaction((txn) async {
+      await txn.delete('transactions');
+      await txn.delete('subscriptions');
+      await txn.delete('investments');
+      await txn.delete('deleted_items');
+      await txn.delete('categories');
+    });
+    // Kategorileri tekrar oluştur
+    await _insertDefaultCategories(db);
     onDatabaseChanged?.call();
   }
 }

@@ -90,14 +90,14 @@ class _CategoryEditScreenState extends State<CategoryEditScreen> {
                     child: Container(
                       padding: const EdgeInsets.symmetric(vertical: 12),
                       decoration: BoxDecoration(
-                        color: _isExpense ? Colors.blue : Colors.transparent,
+                        color: _isExpense ? Colors.green : Colors.transparent,
                         borderRadius: BorderRadius.circular(12),
                       ),
                       child: Text(
                         'Gider',
                         textAlign: TextAlign.center,
                         style: TextStyle(
-                          color: _isExpense ? Colors.white : Colors.blue,
+                          color: _isExpense ? Colors.white : Colors.green,
                           fontWeight: FontWeight.bold,
                           fontSize: 16,
                         ),
@@ -116,14 +116,14 @@ class _CategoryEditScreenState extends State<CategoryEditScreen> {
                     child: Container(
                       padding: const EdgeInsets.symmetric(vertical: 12),
                       decoration: BoxDecoration(
-                        color: !_isExpense ? Colors.blue : Colors.transparent,
+                        color: !_isExpense ? Colors.green : Colors.transparent,
                         borderRadius: BorderRadius.circular(12),
                       ),
                       child: Text(
                         'Gelir',
                         textAlign: TextAlign.center,
                         style: TextStyle(
-                          color: !_isExpense ? Colors.white : Colors.blue,
+                          color: !_isExpense ? Colors.white : Colors.green,
                           fontWeight: FontWeight.bold,
                           fontSize: 16,
                         ),
@@ -153,19 +153,19 @@ class _CategoryEditScreenState extends State<CategoryEditScreen> {
               child: Container(
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
-                  border: Border.all(color: Colors.blue),
+                  border: Border.all(color: Colors.green),
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: const Row(
                   children: [
-                    Icon(Icons.add, color: Colors.blue),
+                    Icon(Icons.add, color: Colors.green),
                     SizedBox(width: 12),
                     Text(
                       'Kategori Ekle',
                       style: TextStyle(
                         fontSize: 16,
                         fontWeight: FontWeight.bold,
-                        color: Colors.blue,
+                        color: Colors.green,
                       ),
                     ),
                   ],

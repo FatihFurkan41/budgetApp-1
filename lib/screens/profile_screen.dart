@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import '../services/auth_service.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../services/auth_service.dart';
 import '../services/sync_service.dart';
-import '../services/theme_service.dart';
 import '../services/notification_service.dart';
+import '../services/theme_service.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -38,9 +38,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Yedekleme hatası: $e')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Yedekleme hatası: $e')));
       }
     } finally {
       if (mounted) {
@@ -52,11 +52,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Profil & Ayarlar'),
-        centerTitle: true,
-      ),
+      appBar: AppBar(title: const Text('Profil & Ayarlar'), centerTitle: true),
       body: StreamBuilder<User?>(
+        initialData: _authService.currentUser,
         stream: _authService.userChanges,
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
@@ -111,6 +109,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               ),
             ),
             const SizedBox(height: 32),
+            _buildOpeningBalanceCard(),
             _buildNotificationSettingsCard(),
             _buildThemeSettingsCard(),
           ],
@@ -126,8 +125,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
         children: [
           CircleAvatar(
             radius: 50,
-            backgroundImage: user.photoURL != null ? NetworkImage(user.photoURL!) : null,
-            child: user.photoURL == null ? const Icon(Icons.person, size: 50) : null,
+            backgroundImage: user.photoURL != null
+                ? NetworkImage(user.photoURL!)
+                : null,
+            child: user.photoURL == null
+                ? const Icon(Icons.person, size: 50)
+                : null,
           ),
           const SizedBox(height: 16),
           Text(
@@ -136,25 +139,32 @@ class _ProfileScreenState extends State<ProfileScreen> {
           ),
           Text(user.email ?? '', style: const TextStyle(color: Colors.grey)),
           const SizedBox(height: 32),
-          
+
           // Yedekleme Kartı
           Card(
-            color: Theme.of(context).brightness == Brightness.dark 
-                ? Colors.green.withOpacity(0.15) 
+            color: Theme.of(context).brightness == Brightness.dark
+                ? Colors.green.withOpacity(0.15)
                 : Colors.green.shade50,
             child: ListTile(
               leading: const Icon(Icons.cloud_upload, color: Colors.green),
               title: const Text('Verileri Buluta Yedekle'),
               subtitle: const Text('Son verilerini güvene al.'),
-              trailing: _isSyncing 
-                ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
-                : const Icon(Icons.arrow_forward_ios, size: 16),
+              trailing: _isSyncing
+                  ? const SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.arrow_forward_ios, size: 16),
               onTap: _isSyncing ? null : () => _syncData(user.uid),
             ),
           ),
 
           // Bildirim Ayarları
           _buildNotificationSettingsCard(),
+
+          // Başlangıç Bakiyesi
+          _buildOpeningBalanceCard(),
 
           // Tema Ayarları Kartı
           _buildThemeSettingsCard(),
@@ -164,9 +174,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             onPressed: _signOut,
             icon: const Icon(Icons.logout),
             label: const Text('Çıkış Yap'),
-            style: OutlinedButton.styleFrom(
-              foregroundColor: Colors.red,
-            ),
+            style: OutlinedButton.styleFrom(foregroundColor: Colors.red),
           ),
         ],
       ),
@@ -191,9 +199,27 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 return Row(
                   mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                   children: [
-                    _buildThemeOption(context, ThemeMode.system, Icons.phone_android, 'Sistem', currentMode),
-                    _buildThemeOption(context, ThemeMode.light, Icons.light_mode, 'Açık', currentMode),
-                    _buildThemeOption(context, ThemeMode.dark, Icons.dark_mode, 'Koyu', currentMode),
+                    _buildThemeOption(
+                      context,
+                      ThemeMode.system,
+                      Icons.phone_android,
+                      'Sistem',
+                      currentMode,
+                    ),
+                    _buildThemeOption(
+                      context,
+                      ThemeMode.light,
+                      Icons.light_mode,
+                      'Açık',
+                      currentMode,
+                    ),
+                    _buildThemeOption(
+                      context,
+                      ThemeMode.dark,
+                      Icons.dark_mode,
+                      'Koyu',
+                      currentMode,
+                    ),
                   ],
                 );
               },
@@ -205,7 +231,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
-  Widget _buildThemeOption(BuildContext context, ThemeMode mode, IconData icon, String label, ThemeMode currentMode) {
+  Widget _buildThemeOption(
+    BuildContext context,
+    ThemeMode mode,
+    IconData icon,
+    String label,
+    ThemeMode currentMode,
+  ) {
     final isSelected = mode == currentMode;
     return InkWell(
       onTap: () => ThemeService().setTheme(mode),
@@ -213,19 +245,30 @@ class _ProfileScreenState extends State<ProfileScreen> {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
         decoration: BoxDecoration(
-          color: isSelected ? Theme.of(context).colorScheme.primaryContainer : null,
+          color: isSelected
+              ? Theme.of(context).colorScheme.primaryContainer
+              : null,
           borderRadius: BorderRadius.circular(8),
-          border: isSelected ? Border.all(color: Theme.of(context).colorScheme.primary) : Border.all(color: Colors.grey.shade300),
+          border: isSelected
+              ? Border.all(color: Theme.of(context).colorScheme.primary)
+              : Border.all(color: Colors.grey.shade300),
         ),
         child: Column(
           children: [
-            Icon(icon, color: isSelected ? Theme.of(context).colorScheme.primary : Colors.grey),
+            Icon(
+              icon,
+              color: isSelected
+                  ? Theme.of(context).colorScheme.primary
+                  : Colors.grey,
+            ),
             const SizedBox(height: 4),
             Text(
               label,
               style: TextStyle(
                 fontSize: 12,
-                color: isSelected ? Theme.of(context).colorScheme.primary : Colors.grey,
+                color: isSelected
+                    ? Theme.of(context).colorScheme.primary
+                    : Colors.grey,
                 fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
               ),
             ),
@@ -258,5 +301,87 @@ class _ProfileScreenState extends State<ProfileScreen> {
         },
       ),
     );
+  }
+
+  Widget _buildOpeningBalanceCard() {
+    return Card(
+      margin: const EdgeInsets.symmetric(vertical: 8),
+      child: FutureBuilder<double>(
+        future: _getOpeningBalance(),
+        builder: (context, snapshot) {
+          final balance = snapshot.data ?? 0.0;
+          return ListTile(
+            leading: const Icon(
+              Icons.account_balance_wallet,
+              color: Colors.blue,
+            ),
+            title: const Text('Başlangıç Bakiyesi'),
+            subtitle: Text('₺${balance.toStringAsFixed(0)}'),
+            trailing: const Icon(Icons.edit, size: 20),
+            onTap: () => _editOpeningBalance(balance),
+          );
+        },
+      ),
+    );
+  }
+
+  Future<double> _getOpeningBalance() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getDouble('opening_balance') ?? 0.0;
+  }
+
+  Future<void> _editOpeningBalance(double currentBalance) async {
+    final TextEditingController amountController = TextEditingController(
+      text: currentBalance > 0 ? currentBalance.toStringAsFixed(0) : '',
+    );
+
+    final result = await showDialog<double>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Başlangıç Bakiyesi'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text(
+              'Cüzdanınızdaki mevcut parayı buraya girin.',
+              style: TextStyle(fontSize: 13, color: Colors.grey),
+            ),
+            const SizedBox(height: 16),
+            TextField(
+              controller: amountController,
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
+              decoration: const InputDecoration(
+                labelText: 'Tutar (₺)',
+                prefixIcon: Icon(Icons.account_balance_wallet),
+                border: OutlineInputBorder(),
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('İptal'),
+          ),
+          ElevatedButton(
+            onPressed: () {
+              final val =
+                  double.tryParse(amountController.text.replaceAll(',', '.')) ??
+                  0.0;
+              Navigator.pop(ctx, val);
+            },
+            child: const Text('Kaydet'),
+          ),
+        ],
+      ),
+    );
+
+    if (result != null) {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setDouble('opening_balance', result);
+      setState(() {}); // UI'ı güncelle
+    }
   }
 }

@@ -4,6 +4,7 @@ import 'calendar_screen.dart';
 import 'analysis_screen.dart';
 import 'profile_screen.dart';
 import 'main_menu_screen.dart'; // Ekleme Ekranı
+import 'add_investment_dialog.dart';
 
 class MainScreen extends StatefulWidget {
   const MainScreen({super.key});
@@ -15,9 +16,12 @@ class MainScreen extends StatefulWidget {
 class _MainScreenState extends State<MainScreen> {
   int _selectedIndex = 0; // Başlangıçta "Cüzdan" (Home) ekranı açılsın
 
+  // Sayfa Listesinde HomeScreen'e StatefulKey verelim ki tab indexine erişebilelim
+  final GlobalKey<HomeScreenState> _homeScreenKey = GlobalKey<HomeScreenState>();
+
   // Sayfalar Listesi
-  final List<Widget> _pages = [
-    const HomeScreen(),       // Index 0
+  late final List<Widget> _pages = [
+    HomeScreen(key: _homeScreenKey), // Index 0
     const CalendarScreen(),   // Index 1
     const MainMenuScreen(),   // Index 2 (FAB)
     const AnalysisScreen(),   // Index 3
@@ -26,6 +30,24 @@ class _MainScreenState extends State<MainScreen> {
 
   // HERO Butonu (Ortadaki Dev Buton)
   void _onFabPressed() {
+    if (_selectedIndex == 0) {
+       // Cüzdan ekranındayız, tab'i kontrol et
+       final homeState = _homeScreenKey.currentState;
+       if (homeState != null && homeState.isInvestmentsTabSelected) {
+          // Yatırım sekmesi seçiliyse, Yatırım Ekleme dialogu göster
+          showDialog(
+            context: context,
+            builder: (ctx) => AddInvestmentDialog(
+              onInvestmentAdded: () {
+                homeState.refreshData(); // Eklenen yatırımı hemen ana ekranda görmek için
+              }
+            )
+          );
+          return;
+       }
+    }
+
+    // Normal Nakit / Gider ekleme menüsü
     setState(() {
       _selectedIndex = 2;
     });

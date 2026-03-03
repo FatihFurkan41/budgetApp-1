@@ -4,6 +4,7 @@ import 'database_helper.dart';
 import '../models/transaction.dart';
 import '../models/category.dart';
 import '../models/subscription.dart';
+import '../models/investment.dart';
 
 class SyncService {
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
@@ -20,17 +21,23 @@ class SyncService {
     if (_isRestoring) return;
 
     // 1. Yerel verileri çek
-    final userDoc = _firestore.collection('users').doc(uid); // Missing definition restored
+    final userDoc = _firestore.collection('users').doc(uid); 
 
     final transactions = await DatabaseHelper.instance.getAllTransactions();
     final categories = await DatabaseHelper.instance.getAllCategories(); // Tüm kategorileri al
     final subscriptions = await DatabaseHelper.instance.getAllSubscriptions();
+    final investments = await DatabaseHelper.instance.getAllInvestments();
+    
+    // Silinmiş öğeleri çek
+    final deletedItems = await DatabaseHelper.instance.getDeletedItems();
 
     // Listeleri birleştir
     final allDocs = [
-      ...transactions.map((e) => {'path': 'transactions/${e.id}', 'data': e.toMap()}),
-      ...categories.map((e) => {'path': 'categories/${e.id}', 'data': e.toMap()}),
-      ...subscriptions.map((e) => {'path': 'subscriptions/${e.id}', 'data': e.toMap()}),
+      ...transactions.map((e) => {'path': 'transactions/${e.id}', 'data': e.toMap(), 'type': 'set'}),
+      ...categories.map((e) => {'path': 'categories/${e.id}', 'data': e.toMap(), 'type': 'set'}),
+      ...subscriptions.map((e) => {'path': 'subscriptions/${e.id}', 'data': e.toMap(), 'type': 'set'}),
+      ...investments.map((e) => {'path': 'investments/${e.id}', 'data': e.toMap(), 'type': 'set'}),
+      ...deletedItems.map((e) => {'path': '${e['collection']}/${e['id']}', 'data': null, 'type': 'delete'}),
     ];
 
     // Batch limit (500) kontrolü ile yükle
@@ -40,9 +47,19 @@ class SyncService {
       final end = (i + batchSize < allDocs.length) ? i + batchSize : allDocs.length;
       final chunk = allDocs.sublist(i, end);
 
+      final processedDeletedIds = <String>[];
+
       for (var item in chunk) {
-        final docRef = userDoc.collection(item['path'].toString().split('/')[0]).doc(item['path'].toString().split('/')[1]);
-        batch.set(docRef, item['data'] as Map<String, dynamic>);
+        final collectionName = item['path'].toString().split('/')[0];
+        final docId = item['path'].toString().split('/')[1];
+        final docRef = userDoc.collection(collectionName).doc(docId);
+        
+        if (item['type'] == 'delete') {
+          batch.delete(docRef);
+          processedDeletedIds.add(docId);
+        } else {
+          batch.set(docRef, item['data'] as Map<String, dynamic>);
+        }
       }
 
       // Son chunk ise timestamp güncelle
@@ -54,6 +71,11 @@ class SyncService {
       }
 
       await batch.commit();
+
+      // Batch başarılı olursa silinenler listesinden çıkar
+      if (processedDeletedIds.isNotEmpty) {
+        await DatabaseHelper.instance.clearDeletedItems(processedDeletedIds);
+      }
     }
   }
 
@@ -82,6 +104,13 @@ class SyncService {
     for (var doc in subSnapshot.docs) {
       final sub = Subscription.fromMap(doc.data());
       await DatabaseHelper.instance.insertSubscription(sub);
+    }
+
+    // 4. Investments
+    final invSnapshot = await userDoc.collection('investments').get();
+    for (var doc in invSnapshot.docs) {
+      final inv = Investment.fromMap(doc.data());
+      await DatabaseHelper.instance.insertInvestment(inv);
     }
     } finally {
       _isRestoring = false;
@@ -160,6 +189,26 @@ class SyncService {
                await DatabaseHelper.instance.insertSubscription(sub);
              } else if (change.type == DocumentChangeType.removed) {
                await DatabaseHelper.instance.deleteSubscription(change.doc.id);
+             }
+          }
+        } finally {
+          _isRestoring = false;
+        }
+      })
+    );
+    // 4. Investments Listener
+    _subscriptions.add(
+      userDoc.collection('investments').snapshots().listen((snapshot) async {
+        if (snapshot.metadata.hasPendingWrites) return;
+
+        _isRestoring = true;
+        try {
+          for (var change in snapshot.docChanges) {
+             if (change.type == DocumentChangeType.added || change.type == DocumentChangeType.modified) {
+               final inv = Investment.fromMap(change.doc.data()!);
+               await DatabaseHelper.instance.insertInvestment(inv);
+             } else if (change.type == DocumentChangeType.removed) {
+               await DatabaseHelper.instance.deleteInvestment(change.doc.id);
              }
           }
         } finally {

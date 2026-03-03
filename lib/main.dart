@@ -67,8 +67,6 @@ class _AppInitializerState extends State<AppInitializer> {
       await NotificationService().init();
       await NotificationService().scheduleSevenDayNotifications();
       
-      await NotificationService().scheduleSevenDayNotifications();
-      
       // 4. Veritabanı Sync Listener'ı kur (Auto-Backup)
       DatabaseHelper.instance.onDatabaseChanged = () async {
          final user = AuthService().currentUser;
@@ -208,16 +206,52 @@ class ButceUygulamasi extends StatelessWidget {
           theme: ThemeData(
             colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF197423)),
             useMaterial3: true,
+            scaffoldBackgroundColor: const Color(0xFFEFF3F1),
+            cardTheme: const CardThemeData(
+              color: Colors.white,
+              surfaceTintColor: Colors.white, // Material 3 tint fix
+              elevation: 2,
+            ),
+            textTheme: const TextTheme(
+              bodyLarge: TextStyle(color: Color(0xFF212121)),
+              bodyMedium: TextStyle(color: Color(0xFF212121)),
+              titleLarge: TextStyle(color: Color(0xFF212121), fontWeight: FontWeight.bold),
+            ),
+            appBarTheme: const AppBarTheme(
+              backgroundColor: Colors.transparent,
+              surfaceTintColor: Colors.transparent,
+            ),
           ),
           darkTheme: ThemeData(
             colorScheme: ColorScheme.fromSeed(
               seedColor: const Color(0xFF197423), 
               brightness: Brightness.dark,
+              surface: const Color(0xFF1E2621), // Kartlar/Yüzeyler için varsayılan
             ),
             useMaterial3: true,
-            // Karanlık mod için ekstra ayarlar
-            scaffoldBackgroundColor: const Color(0xFF121212),
-            cardColor: const Color(0xFF1E1E1E),
+            scaffoldBackgroundColor: const Color(0xFF101412),
+            cardTheme: const CardThemeData(
+              color: Color(0xFF1E2621),
+              surfaceTintColor: Colors.transparent, 
+              elevation: 2,
+            ),
+            // Ikonlar için genel tema
+            iconTheme: const IconThemeData(
+              color: Color(0xFF81C784),
+            ),
+            // Metin teması
+            textTheme: const TextTheme(
+              bodyLarge: TextStyle(color: Color(0xFFE0E2E1)),
+              bodyMedium: TextStyle(color: Color(0xFFE0E2E1)),
+              titleLarge: TextStyle(color: Color(0xFFE0E2E1), fontWeight: FontWeight.bold),
+              titleMedium: TextStyle(color: Color(0xFFE0E2E1)),
+            ),
+            appBarTheme: const AppBarTheme(
+              backgroundColor: Colors.transparent,
+              surfaceTintColor: Colors.transparent,
+              iconTheme: IconThemeData(color: Color(0xFF81C784)),
+              titleTextStyle: TextStyle(color: Color(0xFFE0E2E1), fontSize: 20, fontWeight: FontWeight.bold),
+            ),
           ),
           home: const OnboardingChecker(),
         );
@@ -248,10 +282,15 @@ class _OnboardingCheckerState extends State<OnboardingChecker> {
     // Bildirim izni iste
     NotificationService().requestPermissions();
 
-    setState(() {
-      _showOnboarding = true; // Her zaman splash/onboarding ekranını göster
-      _isLoading = false;
-    });
+    final prefs = await SharedPreferences.getInstance();
+    final bool isOnboardingCompleted = prefs.getBool('onboarding_completed') ?? false;
+
+    if (mounted) {
+      setState(() {
+        _showOnboarding = !isOnboardingCompleted; 
+        _isLoading = false;
+      });
+    }
   }
 
   @override
