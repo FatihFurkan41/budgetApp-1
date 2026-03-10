@@ -4,54 +4,60 @@
 ![Flutter](https://img.shields.io/badge/Flutter-3.x-02569B.svg)
 ![Dart](https://img.shields.io/badge/Dart-3.x-0175C2.svg)
 ![Firebase](https://img.shields.io/badge/Firebase-Auth%20%7C%20Firestore-FFCA28.svg)
-![AI](https://img.shields.io/badge/AI-Gemini%20API-8E75B2.svg)
+![SQLite](https://img.shields.io/badge/Database-SQLite-003B57.svg)
 
-**Cepp**, öğrenciler için özel olarak tasarlanmış, yapay zeka destekli ve bulut tabanlı bir bütçe takip uygulamasıdır. Standart gelir-gider takibinin ötesine geçerek, sesli komut ve akıllı bildirimler ile finansal yönetimi zahmetsiz hale getirir.
-
----
-
-## 📸 Ekran Görüntüleri
-
-| Ana Sayfa (Dark) | Fiş Tarama (AI) | İstatistikler |
-|:---:|:---:|:---:|
-| <img src="assets/screenshots/home_dark.png" width="250"> | <img src="assets/screenshots/scan.png" width="250"> | <img src="assets/screenshots/stats.png" width="250"> |
-
-*(Not: Buraya projenizden gerçek ekran görüntülerini eklemeyi unutmayın!)*
+**Cepp**, öğrenciler için özel olarak tasarlanmış, modern, güvenli ve çevrimdışı öncelikli (offline-first) bir bütçe takip uygulamasıdır. Gelir-gider takibinin ötesine geçerek, bütçe hedefleri, yatırım takibi ve abonelik yönetimi ile tam finansal kontrol sağlar.
 
 ---
 
 ## ✨ Temel Özellikler
 
-- **🎨 Modern Arayüz:** Material 3 tasarımı ile uyumlu, dinamik Dark/Light mod desteği.
-- **☁️ Bulut Senkronizasyon:** Google ile giriş yapın, verilerinizi cihazlar arasında kaybetmeden taşıyın (Firebase Firestore).
-- **🗣️ Sesli Hızlı Ekleme:** Widget üzerinden tek dokunuşla konuşarak harcama girin (Örn: "Kahveye 50 lira verdim").
-- **🔔 Akıllı Bildirimler:** Sizi sıkmayan, rastgele zamanlarda gelen eğlenceli hatırlatıcılar.
-- **📊 Detaylı Analiz:** Harcamalarınızı kategorilere göre grafiklerle inceleyin.
+- **📊 Gelişmiş Analiz ve Raporlama:** Harcamalarınızı aylık ve yıllık grafiklerle (Pie Chart) kategorilerine göre inceleyin. Her kategorinin detaylı işlem geçmişine tek dokunuşla ulaşın.
+- **🎯 Akıllı Bütçe Hedefleri:** Her kategori için aylık harcama limitleri belirleyin. Görsel ilerleme çubukları ile bütçenizin ne kadarını tükettiğinizi anlık takip edin.
+- **💰 Yatırım Takibi:** Dolar (USD), Euro (EUR), Sterlin (GBP), Bitcoin (BTC), Ethereum (ETH) ve Gram Altın fiyatlarını canlı takip edin. 15 dakikalık akıllı önbellek sistemi ile veri tasarrufu sağlayın.
+- **🗓️ Takvim Görünümü:** Tüm gelir ve giderlerinizi takvim üzerinde görün. Geçmişe dönük harcamalarınızı hızla kontrol edin.
+- **🔔 Abonelik ve Düzenli Ödemeler:** Netflix, Spotify gibi düzenli ödemelerinizi kaydedin. Ödeme gününden önce otomatik bildirimler alın.
+- **☁️ Bulut Senkronizasyon (Offline-First):** SQLite ile tamamen çevrimdışı çalışırken, internete bağlandığınızda Firebase Firestore ile verilerinizi yedekleyin. Cihaz değiştirseniz bile verileriniz güvende.
+- **� Güvenli Kimlik Doğrulama:** Google Hesabı veya E-posta/Şifre ile giriş yapın. Şifre sıfırlama desteği ile hesabınızı koruyun.
+- **🎨 Modern ve Dinamik Arayüz:** Material 3 tasarımı, koyu/açık mod desteği ve akıcı geçişler.
 
 ---
 
-## 🛠️ Kullanılan Teknolojiler ve Kütüphaneler
+## 🛠️ Kullanılan Teknolojiler
 
-Bu proje **Flutter** ile geliştirilmiş olup, aşağıdaki temel paketleri kullanır:
+- **Framework:** Flutter (Android, iOS, Windows)
+- **State Management:** Riverpod
+- **Yerel Veritabanı:** SQLite (`sqflite`)
+- **Bulut Altyapısı (BaaS):** Firebase (Auth, Firestore)
+- **Güvenli Depolama:** Flutter Secure Storage (Şifreler ve Ayarlar)
+- **Grafikler:** `fl_chart`
+- **Bildirimler:** `flutter_local_notifications`
+---
 
-- **State Management:** `setState` & `StreamBuilder` (Reaktif UI güncellemeleri için)
-- **Backend (BaaS):** - `firebase_auth`: Google Sign-In ve kimlik doğrulama.
-  - `cloud_firestore`: NoSQL veritabanı ile anlık veri akışı.
-- **Yapay Zeka (AI):**
-  - `google_generative_ai`: Metin işleme (Gemini).
-  - `speech_to_text`: Sesli komutları metne dönüştürme.
-- **Diğer Araçlar:**
-  - `flutter_local_notifications`: Yerel bildirim yönetimi.
-  - `home_widget`: Ana ekran widget entegrasyonu.
-  - `uni_links`: Deep linking (Widget'tan uygulamaya geçiş).
+## 🌐 API Kaynakları
+
+Canlı fiyat verileri aşağıdaki güvenilir kaynaklardan sağlanmaktadır:
+
+- **[Frankfurter API](https://www.frankfurter.app/):** Dolar, Euro ve Sterlin kurları için kullanılır.
+- **[CoinGecko API](https://www.coingecko.com/):** Bitcoin ve Ethereum fiyatlarını takip etmek için kullanılır.
+- **[Yahoo Finance](https://finance.yahoo.com/):** Altın (ONS) fiyat verisi için kullanılır.
 
 ---
 
-## 🚀 Kurulum ve Çalıştırma
+## 📂 Proje Yapısı
 
-Projeyi yerel makinenizde çalıştırmak için aşağıdaki adımları izleyin:
+```text
+lib/
+├── models/         # Veri modelleri (Transaction, Category, Investment...)
+├── providers/      # Riverpod state yönetimi
+├── repositories/   # Veri erişim katmanı (DB & Firestore)
+├── screens/        # UI ekranları
+├── services/       # İş mantığı (Sync, Price, Auth, Notification...)
+└── widgets/        # Tekrar kullanılabilir UI bileşenleri
+```
 
-1. **Projeyi Klonlayın:**
-   ```bash
-   git clone [https://github.com/FatihFurkan41/budgetApp-1.git](https://github.com/FatihFurkan41/budgetApp-1.git)
-   cd budgetApp-1
+---
+
+##  Lisans
+
+Bu proje MIT Lisansı ile lisanslanmıştır. Daha fazla bilgi için `LICENSE` dosyasına bakınız.
