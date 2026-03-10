@@ -1,5 +1,11 @@
-import 'package:sqflite/sqflite.dart' hide Transaction;
+import 'dart:async';
+import 'package:flutter/foundation.dart' hide Category;
+import 'package:sqflite_sqlcipher/sqflite.dart' hide Transaction;
 import 'package:path/path.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'dart:convert';
+import 'dart:io';
+import 'package:crypto/crypto.dart';
 import '../models/transaction.dart';
 import '../models/category.dart';
 import '../models/subscription.dart';
@@ -13,6 +19,10 @@ class DatabaseHelper {
   // Veritabanı değişikliği dinleyicisi (Sync için)
   Function? onDatabaseChanged;
 
+  // UI'ı yenilemek için StreamController (Riverpod dinleyecek)
+  final StreamController<void> syncUpdateStreamController = StreamController<void>.broadcast();
+  Stream<void> get syncUpdateStream => syncUpdateStreamController.stream;
+
   DatabaseHelper._init();
 
   Future<Database> get database async {
@@ -25,13 +35,69 @@ class DatabaseHelper {
     final dbPath = await getDatabasesPath();
     final path = join(dbPath, filePath);
 
-    return await openDatabase(
-      path, 
-      version: 12, // Version 12'ye yükseltildi (Yatırımlar eklendi)
-      onCreate: _createDB,
-      onUpgrade: _upgradeDB,
-    );
+    // SQLCipher için şifreleme anahtarını al veya oluştur
+    final key = await _getDatabaseKey();
+
+    try {
+      return await openDatabase(
+        path, 
+        version: 12, // Version 12'ye yükseltildi (Yatırımlar eklendi)
+        password: key, // Veritabanını şifrele
+        onCreate: _createDB,
+        onUpgrade: _upgradeDB,
+      );
+    } catch (e) {
+      debugPrint("Veritabanı açma hatası (Şifreleme uyumsuzluğu olabilir): $e");
+      
+      // Eğer şifreli bir veritabanı açılmaya çalışırken hata alınıyorsa, 
+      // eski (şifresiz) dosya kalmış olabilir. Bu durumda dosyayı siliyoruz.
+      // Not: Veriler Firebase'den tekrar çekileceği için veri kaybı riskini göze alıyoruz.
+      try {
+        final file = File(path);
+        if (await file.exists()) {
+          debugPrint("Eski (şifresiz) veritabanı dosyası tespit edildi, siliniyor...");
+          await file.delete();
+          
+          // Silme sonrası tekrar açmayı dene
+          return await openDatabase(
+            path, 
+            version: 12,
+            password: key,
+            onCreate: _createDB,
+            onUpgrade: _upgradeDB,
+          );
+        }
+      } catch (deleteError) {
+        debugPrint("Veritabanı dosyası silinirken hata oluştu: $deleteError");
+      }
+      rethrow;
+    }
   }
+
+  // Güvenli anahtar yönetimi
+  Future<String> _getDatabaseKey() async {
+    const storage = FlutterSecureStorage();
+    const keyName = 'db_encryption_key';
+    
+    // Güvenli depodan anahtarı oku
+    String? existingKey = await storage.read(key: keyName);
+    
+    if (existingKey == null) {
+      // Eğer yoksa, yeni ve güçlü bir rastgele anahtar oluştur
+      final randomStr = DateTime.now().millisecondsSinceEpoch.toString() + "budget_secret_key_salt";
+      final bytes = utf8.encode(randomStr);
+      final hash = sha256.convert(bytes);
+      existingKey = hash.toString();
+      
+      // Güvenli depoya kaydet
+      await storage.write(key: keyName, value: existingKey);
+    }
+    
+    return existingKey;
+  }
+
+  // Windows/Linux için FFI kullanılıyorsa, sqlcipher FFI desteklemez
+  // Kodu sadece mobil (Android/iOS) veya desteklenen platformlarda kullanmak için ayarladık.
 
   Future _createDB(Database db, int version) async {
     const idType = 'TEXT PRIMARY KEY';
@@ -228,168 +294,6 @@ class DatabaseHelper {
     }
   }
 
-  // TRANSACTIONS
-  Future<void> insertTransaction(Transaction transaction) async {
-    final db = await instance.database;
-    await db.insert('transactions', transaction.toMap(), conflictAlgorithm: ConflictAlgorithm.replace);
-    onDatabaseChanged?.call(); // Trigger sync
-  }
-
-  Future<List<Transaction>> getAllTransactions() async {
-    final db = await instance.database;
-    final result = await db.query('transactions', orderBy: 'date DESC');
-    return result.map((json) => Transaction.fromMap(json)).toList();
-  }
-
-  Future<void> updateTransaction(Transaction transaction) async {
-    final db = await instance.database;
-    await db.update('transactions', transaction.toMap(), where: 'id = ?', whereArgs: [transaction.id]);
-    onDatabaseChanged?.call();
-  }
-
-  Future<void> deleteTransaction(String id) async {
-    final db = await instance.database;
-    await db.transaction((txn) async {
-      // Önce silinenler tablosuna kaydet
-      await txn.insert('deleted_items', {
-        'id': id,
-        'collection': 'transactions'
-      }, conflictAlgorithm: ConflictAlgorithm.replace);
-
-      // Sonra asıl tablodan sil
-      await txn.delete('transactions', where: 'id = ?', whereArgs: [id]);
-    });
-    onDatabaseChanged?.call();
-  }
-
-  // CATEGORIES
-  Future<void> insertCategory(Category category) async {
-    final db = await instance.database;
-    await db.insert('categories', category.toMap(), conflictAlgorithm: ConflictAlgorithm.replace);
-    onDatabaseChanged?.call();
-  }
-
-  Future<List<Category>> getAllCategories({bool? isExpense}) async {
-    final db = await instance.database;
-    List<Map<String, dynamic>> result;
-    
-    if (isExpense != null) {
-      result = await db.query('categories', where: 'isExpense = ?', whereArgs: [isExpense ? 1 : 0], orderBy: 'categoryOrder ASC');
-    } else {
-      result = await db.query('categories', orderBy: 'categoryOrder ASC');
-    }
-
-    return result.map((json) => Category.fromMap(json)).toList();
-  }
-
-  Future<void> deleteCategory(String id) async {
-    final db = await instance.database;
-    await db.transaction((txn) async {
-      await txn.insert('deleted_items', {
-        'id': id,
-        'collection': 'categories'
-      }, conflictAlgorithm: ConflictAlgorithm.replace);
-
-      await txn.delete('categories', where: 'id = ?', whereArgs: [id]);
-    });
-    onDatabaseChanged?.call();
-  }
-
-  Future<void> updateCategory(Category category) async {
-    final db = await instance.database;
-    await db.update('categories', category.toMap(), where: 'id = ?', whereArgs: [category.id]);
-    onDatabaseChanged?.call();
-  }
-
-  Future<void> updateCategoriesOrder(List<Category> categories) async {
-    final db = await instance.database;
-    final batch = db.batch();
-
-    for (var category in categories) {
-       batch.update(
-        'categories', 
-        {'categoryOrder': category.order}, 
-        where: 'id = ?', 
-        whereArgs: [category.id]
-      );
-    }
-
-    await batch.commit(noResult: true);
-    onDatabaseChanged?.call();
-  }
-
-  // SUBSCRIPTIONS
-  Future<void> insertSubscription(Subscription subscription) async {
-    final db = await instance.database;
-    await db.insert('subscriptions', subscription.toMap(), conflictAlgorithm: ConflictAlgorithm.replace);
-    onDatabaseChanged?.call();
-  }
-
-  Future<List<Subscription>> getAllSubscriptions({bool? isActive}) async {
-    final db = await instance.database;
-    String? whereClause;
-    List<dynamic>? whereArgs;
-
-    if (isActive != null) {
-      whereClause = 'isActive = ?';
-      whereArgs = [isActive ? 1 : 0];
-    }
-
-    final result = await db.query('subscriptions', where: whereClause, whereArgs: whereArgs);
-    return result.map((json) => Subscription.fromMap(json)).toList();
-  }
-
-  Future<void> updateSubscription(Subscription subscription) async {
-    final db = await instance.database;
-    await db.update('subscriptions', subscription.toMap(), where: 'id = ?', whereArgs: [subscription.id]);
-    onDatabaseChanged?.call();
-  }
-
-  Future<void> deleteSubscription(String id) async {
-    final db = await instance.database;
-    await db.transaction((txn) async {
-      await txn.insert('deleted_items', {
-        'id': id,
-        'collection': 'subscriptions'
-      }, conflictAlgorithm: ConflictAlgorithm.replace);
-      
-      await txn.delete('subscriptions', where: 'id = ?', whereArgs: [id]);
-    });
-    onDatabaseChanged?.call();
-  }
-
-  // INVESTMENTS
-  Future<void> insertInvestment(Investment investment) async {
-    final db = await instance.database;
-    await db.insert('investments', investment.toMap(), conflictAlgorithm: ConflictAlgorithm.replace);
-    onDatabaseChanged?.call();
-  }
-
-  Future<List<Investment>> getAllInvestments() async {
-    final db = await instance.database;
-    final result = await db.query('investments', orderBy: 'name ASC');
-    return result.map((json) => Investment.fromMap(json)).toList();
-  }
-
-  Future<void> updateInvestment(Investment investment) async {
-    final db = await instance.database;
-    await db.update('investments', investment.toMap(), where: 'id = ?', whereArgs: [investment.id]);
-    onDatabaseChanged?.call();
-  }
-
-  Future<void> deleteInvestment(String id) async {
-    final db = await instance.database;
-    await db.transaction((txn) async {
-      await txn.insert('deleted_items', {
-        'id': id,
-        'collection': 'investments'
-      }, conflictAlgorithm: ConflictAlgorithm.replace);
-      
-      await txn.delete('investments', where: 'id = ?', whereArgs: [id]);
-    });
-    onDatabaseChanged?.call();
-  }
-
   // DELETED ITEMS (SYNC HELPER)
   Future<List<Map<String, dynamic>>> getDeletedItems() async {
     final db = await instance.database;
@@ -418,5 +322,6 @@ class DatabaseHelper {
     // Kategorileri tekrar oluştur
     await _insertDefaultCategories(db);
     onDatabaseChanged?.call();
+    syncUpdateStreamController.add(null);
   }
 }

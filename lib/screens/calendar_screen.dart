@@ -1,38 +1,36 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:table_calendar/table_calendar.dart';
 import 'package:intl/intl.dart';
 import 'package:uuid/uuid.dart';
 import '../models/transaction.dart';
 import '../models/subscription.dart';
-import '../services/database_helper.dart';
 import 'main_menu_screen.dart';
 
-class CalendarScreen extends StatefulWidget {
+import '../providers/transaction_provider.dart';
+import '../providers/subscription_provider.dart';
+
+class CalendarScreen extends ConsumerStatefulWidget {
   const CalendarScreen({super.key});
 
   @override
-  State<CalendarScreen> createState() => _CalendarScreenState();
+  ConsumerState<CalendarScreen> createState() => _CalendarScreenState();
 }
 
-class _CalendarScreenState extends State<CalendarScreen> {
+class _CalendarScreenState extends ConsumerState<CalendarScreen> {
   DateTime _focusedDay = DateTime.now();
   DateTime? _selectedDay;
-  List<Transaction> _allTransactions = [];
-  bool _isLoading = true;
 
   @override
   void initState() {
     super.initState();
     _selectedDay = _focusedDay;
-    _loadTransactions();
   }
 
-  Future<void> _loadTransactions() async {
-    setState(() => _isLoading = true);
-    final txList = await DatabaseHelper.instance.getAllTransactions();
-    final subList = await DatabaseHelper.instance.getAllSubscriptions(isActive: true);
-
+  // Hayalet işlemleri oluşturup normal işlemlerle birleştiren metod
+  List<Transaction> _buildCalendarData(List<Transaction> txList, List<Subscription> subList) {
     Map<DateTime, List<Transaction>> data = {};
+    
     
     // 1. Gerçek İşlemler
     for (var tx in txList) {
@@ -81,35 +79,26 @@ class _CalendarScreenState extends State<CalendarScreen> {
       }
     }
 
-    setState(() {
-      _allTransactions = []; // _allTransactions artık kullanılmıyor, map kullanıyoruz ama eventLoader _transactions istiyor mu?
-      // Hayır, eventLoader _getTransactionsForDay çağırıyor.
-      // _getTransactionsForDay metodunu da güncellemeliyiz.
-      // Bu yüzden _allTransactions yerine bir Map saklasak daha iyi olurdu ama mevcut yapı List üzerine.
-      // Basitlik için Ghost'ları da _allTransactions listesine ekleyelim!
-      
-      List<Transaction> mergedList = [...txList];
-      data.forEach((key, value) {
-        for (var tx in value) {
-          if (tx.id.startsWith('ghost_')) {
-            mergedList.add(tx);
-          }
+    List<Transaction> mergedList = [...txList];
+    data.forEach((key, value) {
+      for (var tx in value) {
+        if (tx.id.startsWith('ghost_')) {
+          mergedList.add(tx);
         }
-      });
-      
-      _allTransactions = mergedList;
-      _isLoading = false;
+      }
     });
+    
+    return mergedList;
   }
 
-  List<Transaction> _getTransactionsForDay(DateTime day) {
-    return _allTransactions.where((tx) {
+  List<Transaction> _getTransactionsForDay(DateTime day, List<Transaction> allTransactions) {
+    return allTransactions.where((tx) {
       return isSameDay(tx.date, day);
     }).toList();
   }
 
-  void _showDayDetails(DateTime day) {
-    final dailyTransactions = _getTransactionsForDay(day);
+  void _showDayDetails(DateTime day, List<Transaction> allTransactions) {
+    final dailyTransactions = _getTransactionsForDay(day, allTransactions);
     if (dailyTransactions.isEmpty) return; // Veri yoksa açma (veya boş mesajı göster)
 
     showModalBottomSheet(
@@ -242,7 +231,6 @@ class _CalendarScreenState extends State<CalendarScreen> {
                             ),
                           );
                         }
-                        _loadTransactions(); // Dönüşte listeyi güncelle
                       },
                     );
                   },
@@ -257,14 +245,20 @@ class _CalendarScreenState extends State<CalendarScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // 1. Verileri dinle
+    final transactions = ref.watch(transactionProvider).value ?? [];
+    final allSubscriptions = ref.watch(subscriptionProvider).value ?? [];
+    final activeSubscriptions = allSubscriptions.where((s) => s.isActive).toList();
+
+    // 2. Takvim verisini işle
+    final calendarTransactions = _buildCalendarData(transactions, activeSubscriptions);
+
     return Scaffold(
       appBar: AppBar(
         title: const Text('Takvim'),
         centerTitle: true,
       ),
-      body: _isLoading
-          ? const Center(child: CircularProgressIndicator())
-          : Column(
+      body: Column(
               children: [
                 TableCalendar(
                   locale: 'tr_TR',
@@ -294,7 +288,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                   ),
 
                   // Event Loader (Hangi günlerde veri var)
-                  eventLoader: _getTransactionsForDay,
+                  eventLoader: (day) => _getTransactionsForDay(day, calendarTransactions),
                   
                   // Özel Marker (Gelir/Gider Yazısı)
                   calendarBuilders: CalendarBuilders(
@@ -349,7 +343,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                       _selectedDay = selectedDay;
                       _focusedDay = focusedDay;
                     });
-                    _showDayDetails(selectedDay);
+                    _showDayDetails(selectedDay, calendarTransactions);
                   },
                   
                   onPageChanged: (focusedDay) {
@@ -370,3 +364,4 @@ class _CalendarScreenState extends State<CalendarScreen> {
     );
   }
 }
+

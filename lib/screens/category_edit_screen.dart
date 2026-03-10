@@ -1,17 +1,18 @@
 import 'package:flutter/material.dart';
 import '../models/category.dart';
-import '../services/database_helper.dart';
+import '../repositories/category_repository.dart';
 import 'add_category_screen.dart';
 import 'package:uuid/uuid.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-class CategoryEditScreen extends StatefulWidget {
+class CategoryEditScreen extends ConsumerStatefulWidget {
   const CategoryEditScreen({super.key});
 
   @override
-  State<CategoryEditScreen> createState() => _CategoryEditScreenState();
+  ConsumerState<CategoryEditScreen> createState() => _CategoryEditScreenState();
 }
 
-class _CategoryEditScreenState extends State<CategoryEditScreen> {
+class _CategoryEditScreenState extends ConsumerState<CategoryEditScreen> {
   bool _isExpense = true;
   List<Category> _categories = [];
   bool _isLoading = true;
@@ -24,7 +25,8 @@ class _CategoryEditScreenState extends State<CategoryEditScreen> {
 
   Future<void> _loadCategories() async {
     setState(() => _isLoading = true);
-    final categories = await DatabaseHelper.instance.getAllCategories(
+    final repo = CategoryRepository();
+    final categories = await repo.getAllCategories(
       isExpense: _isExpense,
     );
     setState(() {
@@ -53,8 +55,18 @@ class _CategoryEditScreenState extends State<CategoryEditScreen> {
     );
 
     if (confirm == true) {
-      await DatabaseHelper.instance.deleteCategory(category.id);
-      _loadCategories();
+      try {
+        final repo = CategoryRepository();
+        await repo.deleteCategory(category.id);
+        if (mounted) {
+          _loadCategories();
+        }
+      } catch (e) {
+        // Handle error
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Kategori silinirken bir hata oluştu: $e')),
+        );
+      }
     }
   }
 
@@ -216,7 +228,17 @@ class _CategoryEditScreenState extends State<CategoryEditScreen> {
                       });
 
                       // Veritabanına toplu güncelleme gönder
-                      await DatabaseHelper.instance.updateCategoriesOrder(updatedCategories);
+                      try {
+                          final repo = CategoryRepository();
+                          await repo.updateCategoriesOrder(updatedCategories);
+                          
+                          // Refresh provider
+                      } catch (e) {
+                        // Handle error
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(content: Text('Kategori sıralaması güncellenirken bir hata oluştu: $e')),
+                        );
+                      }
                     },
                     itemBuilder: (context, index) {
                       final category = _categories[index];

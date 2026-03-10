@@ -1,30 +1,51 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../services/auth_service.dart';
 import '../services/sync_service.dart';
 import '../services/notification_service.dart';
 import '../services/theme_service.dart';
+import '../providers/user_provider.dart';
+import 'auth_screen.dart';
 
-class ProfileScreen extends StatefulWidget {
+class ProfileScreen extends ConsumerStatefulWidget {
   const ProfileScreen({super.key});
 
   @override
-  State<ProfileScreen> createState() => _ProfileScreenState();
+  ConsumerState<ProfileScreen> createState() => _ProfileScreenState();
 }
 
-class _ProfileScreenState extends State<ProfileScreen> {
+class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   final AuthService _authService = AuthService();
   final SyncService _syncService = SyncService();
   bool _isSyncing = false;
 
-  Future<void> _signIn() async {
-    await _authService.signInWithGoogle();
-    // StreamBuilder UI'yı güncelleyecek
-  }
-
   Future<void> _signOut() async {
-    await _authService.signOut();
+    final bool? confirm = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Çıkış Yapılacak'),
+        content: const Text('Hesabınızdan çıkış yapmak istediğinize emin misiniz?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('İptal'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.red,
+              foregroundColor: Colors.white,
+            ),
+            child: const Text('Çıkış Yap'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirm == true) {
+      await _authService.signOut();
+    }
   }
 
   Future<void> _syncData(String uid) async {
@@ -76,43 +97,49 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   Widget _buildGuestView() {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(24.0),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            const Icon(Icons.shield_outlined, size: 80, color: Colors.grey),
-            const SizedBox(height: 16),
-            const Text(
-              'Misafir Modundasın',
-              style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 8),
-            const Text(
-              'Verilerin şu an sadece bu telefonda saklanıyor. Telefonunu kaybedersen verilerini de kaybedersin.',
-              textAlign: TextAlign.center,
-              style: TextStyle(color: Colors.grey),
-            ),
-            const SizedBox(height: 32),
-            SizedBox(
-              width: double.infinity,
-              height: 50,
-              child: ElevatedButton.icon(
-                onPressed: _signIn,
-                icon: const Icon(Icons.login),
-                label: const Text('Google ile Giriş Yap ve Yedekle'),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.blue,
-                  foregroundColor: Colors.white,
+    return SingleChildScrollView(
+      child: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24.0),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              const Icon(Icons.shield_outlined, size: 80, color: Colors.grey),
+              const SizedBox(height: 16),
+              const Text(
+                'Misafir Modundasın',
+                style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 8),
+              const Text(
+                'Verilerin şu an sadece bu telefonda saklanıyor. Telefonunu kaybedersen verilerini de kaybedersin.',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: Colors.grey),
+              ),
+              const SizedBox(height: 32),
+              SizedBox(
+                width: double.infinity,
+                height: 50,
+                child: ElevatedButton.icon(
+                  onPressed: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute(builder: (_) => const AuthScreen()),
+                    );
+                  },
+                  icon: const Icon(Icons.login),
+                  label: const Text('Giriş Yap / Kayıt Ol'),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: Theme.of(context).brightness == Brightness.dark ? Colors.green : Colors.blue,
+                    foregroundColor: Colors.white,
+                  ),
                 ),
               ),
-            ),
-            const SizedBox(height: 32),
-            _buildOpeningBalanceCard(),
-            _buildNotificationSettingsCard(),
-            _buildThemeSettingsCard(),
-          ],
+              const SizedBox(height: 32),
+              _buildOpeningBalanceCard(),
+              _buildNotificationSettingsCard(),
+              _buildThemeSettingsCard(),
+            ],
+          ),
         ),
       ),
     );
@@ -304,30 +331,24 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   Widget _buildOpeningBalanceCard() {
+    final openingBalanceAsync = ref.watch(openingBalanceProvider);
+    final balance = openingBalanceAsync.value ?? 0.0;
+
     return Card(
       margin: const EdgeInsets.symmetric(vertical: 8),
-      child: FutureBuilder<double>(
-        future: _getOpeningBalance(),
-        builder: (context, snapshot) {
-          final balance = snapshot.data ?? 0.0;
-          return ListTile(
-            leading: const Icon(
-              Icons.account_balance_wallet,
-              color: Colors.blue,
-            ),
-            title: const Text('Başlangıç Bakiyesi'),
-            subtitle: Text('₺${balance.toStringAsFixed(0)}'),
-            trailing: const Icon(Icons.edit, size: 20),
-            onTap: () => _editOpeningBalance(balance),
-          );
-        },
+      child: ListTile(
+        leading: const Icon(
+          Icons.account_balance_wallet,
+          color: Colors.blue,
+        ),
+        title: const Text('Başlangıç Bakiyesi'),
+        subtitle: Text('₺${balance.toStringAsFixed(0)}'),
+        trailing: openingBalanceAsync.isLoading 
+            ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
+            : const Icon(Icons.edit, size: 20),
+        onTap: openingBalanceAsync.isLoading ? null : () => _editOpeningBalance(balance),
       ),
     );
-  }
-
-  Future<double> _getOpeningBalance() async {
-    final prefs = await SharedPreferences.getInstance();
-    return prefs.getDouble('opening_balance') ?? 0.0;
   }
 
   Future<void> _editOpeningBalance(double currentBalance) async {
@@ -379,9 +400,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
 
     if (result != null) {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setDouble('opening_balance', result);
-      setState(() {}); // UI'ı güncelle
+      await ref.read(openingBalanceProvider.notifier).updateOpeningBalance(result);
     }
   }
 }

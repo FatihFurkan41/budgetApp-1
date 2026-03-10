@@ -1,53 +1,28 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import '../models/subscription.dart';
-import '../services/database_helper.dart';
 import '../services/notification_service.dart';
+import '../providers/subscription_provider.dart';
 
-class SubscriptionsScreen extends StatefulWidget {
+class SubscriptionsScreen extends ConsumerWidget {
   const SubscriptionsScreen({super.key});
 
-  @override
-  State<SubscriptionsScreen> createState() => _SubscriptionsScreenState();
-}
-
-class _SubscriptionsScreenState extends State<SubscriptionsScreen> {
-  List<Subscription> _subscriptions = [];
-  bool _isLoading = true;
-
-  @override
-  void initState() {
-    super.initState();
-    _loadSubscriptions();
-  }
-
-  Future<void> _loadSubscriptions() async {
-    setState(() => _isLoading = true);
-    final subs = await DatabaseHelper.instance.getAllSubscriptions(isActive: true);
-    setState(() {
-      _subscriptions = subs;
-      _isLoading = false;
-    });
-  }
-
-  Future<void> _deleteSubscription(Subscription sub) async {
-    // 1. Veritabanından sil
-    await DatabaseHelper.instance.deleteSubscription(sub.id);
+  Future<void> _deleteSubscription(BuildContext context, WidgetRef ref, Subscription sub) async {
+    // 1. Veritabanından sil (Provider üzerinden)
+    await ref.read(subscriptionProvider.notifier).deleteSubscription(sub.id);
     
     // 2. Bildirimi İptal Et
     await NotificationService().cancelNotification(sub.id);
 
-    // 3. Listeyi Güncelle
-    _loadSubscriptions();
-    
-    if (mounted) {
+    if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('${sub.title} aboneliği kaldırıldı')),
       );
     }
   }
 
-  void _confirmDelete(Subscription sub) {
+  void _confirmDelete(BuildContext context, WidgetRef ref, Subscription sub) {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -61,7 +36,7 @@ class _SubscriptionsScreenState extends State<SubscriptionsScreen> {
           TextButton(
             onPressed: () {
               Navigator.pop(ctx);
-              _deleteSubscription(sub);
+              _deleteSubscription(context, ref, sub);
             },
             style: TextButton.styleFrom(foregroundColor: Colors.red),
             child: const Text('Sil'),
@@ -72,76 +47,78 @@ class _SubscriptionsScreenState extends State<SubscriptionsScreen> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    // Provider'ı dinle (Yalnızca aktif olanları filtrele)
+    final allSubscriptions = ref.watch(subscriptionProvider).value ?? [];
+    final activeSubscriptions = allSubscriptions.where((s) => s.isActive).toList();
+
     return Scaffold(
       appBar: AppBar(
         title: const Text('Aboneliklerim ve Düzenli Gelirlerim', style: TextStyle(fontSize: 18)),
         centerTitle: true,
       ),
-      body: _isLoading
-          ? const Center(child: CircularProgressIndicator())
-          : _subscriptions.isEmpty
-              ? const Center(
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(Icons.subscriptions_outlined, size: 64, color: Colors.grey),
-                      SizedBox(height: 16),
-                      Text('Henüz aktif abonelik veya düzenli gelir yok.', style: TextStyle(color: Colors.grey)),
-                    ],
-                  ),
-                )
-              : ListView.builder(
-                  padding: const EdgeInsets.all(16),
-                  itemCount: _subscriptions.length,
-                  itemBuilder: (context, index) {
-                    final sub = _subscriptions[index];
-                    final isExpense = sub.isExpense;
-                    return Card(
-                      margin: const EdgeInsets.only(bottom: 12),
-                      child: ListTile(
-                        leading: CircleAvatar(
-                          backgroundColor: isExpense ? Colors.red.shade100 : Colors.green.shade100,
-                          child: Icon(
-                            isExpense ? Icons.subscriptions : Icons.savings,
+      body: activeSubscriptions.isEmpty
+          ? const Center(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(Icons.subscriptions_outlined, size: 64, color: Colors.grey),
+                  SizedBox(height: 16),
+                  Text('Henüz aktif abonelik veya düzenli gelir yok.', style: TextStyle(color: Colors.grey)),
+                ],
+              ),
+            )
+          : ListView.builder(
+              padding: const EdgeInsets.all(16),
+              itemCount: activeSubscriptions.length,
+              itemBuilder: (context, index) {
+                final sub = activeSubscriptions[index];
+                final isExpense = sub.isExpense;
+                return Card(
+                  margin: const EdgeInsets.only(bottom: 12),
+                  child: ListTile(
+                    leading: CircleAvatar(
+                      backgroundColor: isExpense ? Colors.red.shade100 : Colors.green.shade100,
+                      child: Icon(
+                        isExpense ? Icons.subscriptions : Icons.savings,
+                        color: isExpense ? Colors.red : Colors.green,
+                      ),
+                    ),
+                    title: Text(sub.title, style: const TextStyle(fontWeight: FontWeight.bold)),
+                    subtitle: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('${_getFrequencyText(sub.frequency)} • ${DateFormat('d MMMM', 'tr').format(sub.startDate)}'),
+                        if (sub.note != null && sub.note!.isNotEmpty)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 4.0),
+                            child: Text('Not: ${sub.note}', style: const TextStyle(fontSize: 12, fontStyle: FontStyle.italic)),
+                          ),
+                      ],
+                    ),
+                    isThreeLine: true,
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          '${sub.amount.toStringAsFixed(0)} TL',
+                          style: TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 16,
                             color: isExpense ? Colors.red : Colors.green,
                           ),
                         ),
-                        title: Text(sub.title, style: const TextStyle(fontWeight: FontWeight.bold)),
-                        subtitle: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text('${_getFrequencyText(sub.frequency)} • ${DateFormat('d MMMM', 'tr').format(sub.startDate)}'),
-                            if (sub.note != null && sub.note!.isNotEmpty)
-                              Padding(
-                                padding: const EdgeInsets.only(top: 4.0),
-                                child: Text('Not: ${sub.note}', style: const TextStyle(fontSize: 12, fontStyle: FontStyle.italic)),
-                              ),
-                          ],
+                        const SizedBox(width: 8),
+                        IconButton(
+                          icon: const Icon(Icons.delete, color: Colors.red),
+                          onPressed: () => _confirmDelete(context, ref, sub),
                         ),
-                        isThreeLine: true,
-                        trailing: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
-                              '${sub.amount.toStringAsFixed(0)} TL',
-                              style: TextStyle(
-                                fontWeight: FontWeight.bold,
-                                fontSize: 16,
-                                color: isExpense ? Colors.red : Colors.green,
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            IconButton(
-                              icon: const Icon(Icons.delete, color: Colors.red),
-                              onPressed: () => _confirmDelete(sub),
-                            ),
-                          ],
-                        ),
-                      ),
-                    );
-                  },
-                ),
+                      ],
+                    ),
+                  ),
+                );
+              },
+            ),
     );
   }
 
@@ -154,3 +131,4 @@ class _SubscriptionsScreenState extends State<SubscriptionsScreen> {
     }
   }
 }
+

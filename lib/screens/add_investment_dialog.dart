@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:uuid/uuid.dart';
 import '../models/investment.dart';
-import '../services/database_helper.dart';
+import '../repositories/investment_repository.dart';
 
 class AddInvestmentDialog extends StatefulWidget {
   final VoidCallback onInvestmentAdded;
@@ -54,7 +54,8 @@ class _AddInvestmentDialogState extends State<AddInvestmentDialog> {
         averageCost: double.parse(_costController.text),
       );
 
-      await DatabaseHelper.instance.insertInvestment(investment);
+      final repo = InvestmentRepository();
+      await repo.insertInvestment(investment);
       widget.onInvestmentAdded();
       Navigator.of(context).pop();
     }

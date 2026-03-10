@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import '../models/transaction.dart';
-import '../models/category.dart';
-import '../services/database_helper.dart';
 import 'main_menu_screen.dart';
+import '../providers/transaction_provider.dart';
 
-class CategoryDetailScreen extends StatefulWidget {
+class CategoryDetailScreen extends ConsumerWidget {
   final String categoryId;
   final String categoryName;
   final DateTime date;
@@ -22,53 +22,30 @@ class CategoryDetailScreen extends StatefulWidget {
   });
 
   @override
-  State<CategoryDetailScreen> createState() => _CategoryDetailScreenState();
-}
+  Widget build(BuildContext context, WidgetRef ref) {
+    // 1. İşlemleri dinle
+    final allTransactions = ref.watch(transactionProvider).value ?? [];
 
-class _CategoryDetailScreenState extends State<CategoryDetailScreen> {
-  List<Transaction> _transactions = [];
-  bool _isLoading = true;
-  double _totalAmount = 0;
-
-  @override
-  void initState() {
-    super.initState();
-    _loadTransactions();
-  }
-
-  Future<void> _loadTransactions() async {
-    setState(() => _isLoading = true);
-    final allTransactions = await DatabaseHelper.instance.getAllTransactions();
-    
     // Filtreleme
     final filtered = allTransactions.where((tx) {
-      if (tx.categoryId != widget.categoryId) return false;
+      if (tx.categoryId != categoryId) return false;
 
-      if (widget.isMonthView) {
-        return tx.date.year == widget.date.year && tx.date.month == widget.date.month;
+      if (isMonthView) {
+        return tx.date.year == date.year && tx.date.month == date.month;
       } else {
-        return tx.date.year == widget.date.year;
+        return tx.date.year == date.year;
       }
     }).toList();
 
     // Tarihe göre sırala (yeni tarih üstte)
     filtered.sort((a, b) => b.date.compareTo(a.date));
 
-    double total = 0;
+    double totalAmount = 0;
     for (var tx in filtered) {
-      total += tx.amount;
+      totalAmount += tx.amount;
     }
 
-    setState(() {
-      _transactions = filtered;
-      _totalAmount = total;
-      _isLoading = false;
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final dateFormatter = widget.isMonthView 
+    final dateFormatter = isMonthView 
       ? DateFormat('MMMM yyyy', 'tr') 
       : DateFormat('yyyy', 'tr');
 
@@ -76,18 +53,16 @@ class _CategoryDetailScreenState extends State<CategoryDetailScreen> {
       appBar: AppBar(
         title: Column(
           children: [
-            Text(widget.categoryName, style: const TextStyle(fontSize: 16)),
+            Text(categoryName, style: const TextStyle(fontSize: 16)),
             Text(
-              dateFormatter.format(widget.date), 
+              dateFormatter.format(date), 
               style: const TextStyle(fontSize: 12, color: Colors.grey),
             ),
           ],
         ),
         centerTitle: true,
       ),
-      body: _isLoading
-          ? const Center(child: CircularProgressIndicator())
-          : Column(
+      body: Column(
               children: [
                 // Özet Kartı
                 Container(
@@ -101,14 +76,14 @@ class _CategoryDetailScreenState extends State<CategoryDetailScreen> {
                   child: Column(
                     children: [
                       Text(
-                        widget.isExpense ? 'Toplam Harcama' : 'Toplam Gelir', 
-                        style: TextStyle(color: widget.isExpense ? Colors.red[800] : Colors.green[800], fontSize: 14),
+                        isExpense ? 'Toplam Harcama' : 'Toplam Gelir', 
+                        style: TextStyle(color: isExpense ? Colors.red[800] : Colors.green[800], fontSize: 14),
                       ),
                       const SizedBox(height: 8),
                       Text(
-                        '₺${_totalAmount.toStringAsFixed(2)}',
+                        '₺${totalAmount.toStringAsFixed(2)}',
                         style: TextStyle(
-                          color: widget.isExpense ? Colors.red[900] : Colors.green[900],
+                          color: isExpense ? Colors.red[900] : Colors.green[900],
                           fontSize: 24,
                           fontWeight: FontWeight.bold,
                         ),
@@ -119,12 +94,12 @@ class _CategoryDetailScreenState extends State<CategoryDetailScreen> {
 
                 // Liste
                 Expanded(
-                  child: _transactions.isEmpty
+                  child: filtered.isEmpty
                       ? const Center(child: Text('Bu dönemde işlem yok.'))
                       : ListView.builder(
-                          itemCount: _transactions.length,
+                          itemCount: filtered.length,
                           itemBuilder: (context, index) {
-                            final tx = _transactions[index];
+                            final tx = filtered[index];
                             return ListTile(
                               leading: const CircleAvatar(
                                 backgroundColor: Colors.transparent,
@@ -133,9 +108,9 @@ class _CategoryDetailScreenState extends State<CategoryDetailScreen> {
                               title: Text(tx.note?.isNotEmpty == true ? tx.note! : tx.title),
                               subtitle: Text(DateFormat('d MMMM, HH:mm', 'tr').format(tx.date)),
                               trailing: Text(
-                                '${widget.isExpense ? '-' : '+'}₺${tx.amount.toStringAsFixed(0)}',
+                                '${isExpense ? '-' : '+'}₺${tx.amount.toStringAsFixed(0)}',
                                 style: TextStyle(
-                                  color: widget.isExpense ? Colors.red : Colors.green,
+                                  color: isExpense ? Colors.red : Colors.green,
                                   fontWeight: FontWeight.bold,
                                   fontSize: 16,
                                 ),
@@ -147,7 +122,6 @@ class _CategoryDetailScreenState extends State<CategoryDetailScreen> {
                                     builder: (context) => MainMenuScreen(transactionToEdit: tx),
                                   ),
                                 );
-                                _loadTransactions(); // Dönüşte güncelle
                               },
                             );
                           },
@@ -158,3 +132,4 @@ class _CategoryDetailScreenState extends State<CategoryDetailScreen> {
     );
   }
 }
+

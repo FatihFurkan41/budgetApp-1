@@ -1,14 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
-import 'package:flutter_dotenv/flutter_dotenv.dart';
-import './screens/home_screen.dart';
+
 import './screens/onboarding_screen.dart';
-import './screens/main_menu_screen.dart';
 import './screens/main_screen.dart'; // MainScreen Eklendi
 import 'dart:io'; // Platform kontrolü için
 import 'package:sqflite_common_ffi/sqflite_ffi.dart'; // Windows/Linux için FFI girişi
 import 'package:sqflite/sqflite.dart'; // sqflite paketini import edin
-import 'package:shared_preferences/shared_preferences.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:intl/date_symbol_data_local.dart'; // Tarih formatı için gerekli
 import 'package:firebase_core/firebase_core.dart'; // Bunu eklemeyi unutma
 import 'firebase_options.dart'; // Oluşturulan dosyayı import et
@@ -20,6 +18,8 @@ import 'services/sync_service.dart'; // Sync erişimi için
 
 
 
+import 'package:flutter_riverpod/flutter_riverpod.dart'; // Riverpod eklendi
+
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
   
@@ -28,7 +28,11 @@ void main() {
     databaseFactory = databaseFactoryFfi;
   }
 
-  runApp(const AppInitializer());
+  runApp(
+    const ProviderScope(
+      child: AppInitializer(),
+    ),
+  );
 }
 
 class AppInitializer extends StatefulWidget {
@@ -60,8 +64,6 @@ class _AppInitializerState extends State<AppInitializer> {
         options: DefaultFirebaseOptions.currentPlatform,
       );
 
-      // Environment variables yükle
-      await dotenv.load(fileName: ".env");
 
       // 3. Bildirim servisini başlat
       await NotificationService().init();
@@ -282,8 +284,9 @@ class _OnboardingCheckerState extends State<OnboardingChecker> {
     // Bildirim izni iste
     NotificationService().requestPermissions();
 
-    final prefs = await SharedPreferences.getInstance();
-    final bool isOnboardingCompleted = prefs.getBool('onboarding_completed') ?? false;
+    const storage = FlutterSecureStorage();
+    final String? status = await storage.read(key: 'onboarding_completed');
+    final bool isOnboardingCompleted = status == 'true';
 
     if (mounted) {
       setState(() {

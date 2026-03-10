@@ -1,39 +1,32 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart'; // Riverpod
 import 'package:intl/intl.dart';
-import 'package:uuid/uuid.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import '../models/transaction.dart';
-import '../services/database_helper.dart'; // DB Helper'ı ekledik
 import '../services/auth_service.dart';
-import '../services/price_service.dart';
-import '../models/investment.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'subscriptions_screen.dart';
 
-class HomeScreen extends StatefulWidget {
+// Providers eklendi
+import '../providers/transaction_provider.dart';
+import '../providers/investment_provider.dart';
+import '../providers/category_provider.dart';
+import '../providers/user_provider.dart';
+
+class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({super.key});
 
   @override
-  State<HomeScreen> createState() => HomeScreenState();
+  ConsumerState<HomeScreen> createState() => HomeScreenState();
 }
 
-class HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateMixin {
+class HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProviderStateMixin {
   late TabController _tabController;
-  List<Transaction> _transactions = [];
-  bool _isLoading = true;
-  List<Map<String, dynamic>> _budgetAlerts = []; // Alerts list
-  double _openingBalance = 0.0; // Başlangıç bakiyesi
+  List<Map<String, dynamic>> _budgetAlerts = []; 
   
-  // Investments
-  List<Investment> _investments = [];
-  double _totalInvestmentsValue = 0.0;
-  final PriceService _priceService = PriceService();
-
   @override
   void initState() {
     super.initState();
     _tabController = TabController(length: 2, vsync: this);
-    _refreshTransactions(); // Uygulama açılınca verileri çek
   }
 
   @override
@@ -45,39 +38,15 @@ class HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateMi
   bool get isInvestmentsTabSelected => _tabController.index == 1;
 
   void refreshData() {
-    _refreshTransactions();
-  }
-
-  // Veritabanından verileri okuyup listeyi güncelleme
-  Future<void> _refreshTransactions() async {
-    setState(() => _isLoading = true);
-
-    // Açılış bakiyesini cek
-    final prefs = await SharedPreferences.getInstance();
-    final openingBalance = prefs.getDouble('opening_balance') ?? 0.0;
-
-    final data = await DatabaseHelper.instance.getAllTransactions();
-
-    // Check Budget Alerts
-    await _checkBudgetAlerts(data);
-
-    // Investments
-    final investments = await DatabaseHelper.instance.getAllInvestments();
-    final investmentsValue = await _priceService.calculateTotalPortfolioValue(investments);
-
-    setState(() {
-      _transactions = data;
-      _investments = investments;
-      _totalInvestmentsValue = investmentsValue;
-      _openingBalance = openingBalance;
-      _isLoading = false;
-    });
+    ref.invalidate(openingBalanceProvider);
+    ref.invalidate(transactionProvider);
+    ref.invalidate(investmentProvider);
+    ref.invalidate(categoryProvider);
   }
 
   Future<void> _checkBudgetAlerts(List<Transaction> transactions) async {
-    final categories = await DatabaseHelper.instance.getAllCategories(
-      isExpense: true,
-    );
+    final categories = (ref.read(categoryProvider).value ?? [])
+        .where((c) => c.isExpense).toList();
     final now = DateTime.now();
     final currentMonthMap = <String, double>{};
 
@@ -107,19 +76,22 @@ class HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateMi
       }
     }
 
-    _budgetAlerts = newAlerts;
+    if (mounted) {
+      setState(() {
+         _budgetAlerts = newAlerts;
+      });
+    }
   }
 
   // İşlem silme
   Future<void> _deleteTransaction(String id) async {
-    await DatabaseHelper.instance.deleteTransaction(id);
-    _refreshTransactions();
+    await ref.read(transactionProvider.notifier).deleteTransaction(id);
   }
 
   // Toplam bakiyeyi hesaplama (Nakit)
-  double get _totalBalance {
-    double total = _openingBalance; // Başlangıç bakiyesini ekle
-    for (var tx in _transactions) {
+  double _calculateTotalBalance(List<Transaction> transactions, double openingBalance) {
+    double total = openingBalance; // Başlangıç bakiyesini ekle
+    for (var tx in transactions) {
       if (tx.isExpense) {
         total -= tx.amount;
       } else {
@@ -130,14 +102,14 @@ class HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateMi
   }
 
   // Net Servet Hesaplama (Nakit + Varlıklar)
-  double get _netWorth {
-    return _totalBalance + _totalInvestmentsValue;
+  double _calculateNetWorth(double cashBalance, double investmentsValue) {
+    return cashBalance + investmentsValue;
   }
 
   // Başlangıç bakiyesini ayarlamak için dialog
-  Future<void> _editOpeningBalance() async {
+  Future<void> _editOpeningBalance(double currentBalance) async {
     final TextEditingController amountController = TextEditingController(
-      text: _openingBalance > 0 ? _openingBalance.toStringAsFixed(0) : '',
+      text: currentBalance > 0 ? currentBalance.toStringAsFixed(0) : '',
     );
 
     final result = await showDialog<double>(
@@ -184,14 +156,18 @@ class HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateMi
     );
 
     if (result != null) {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setDouble('opening_balance', result);
-      _refreshTransactions(); // Ekranı yenile
+      await ref.read(openingBalanceProvider.notifier).updateOpeningBalance(result);
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    // Provider'ları izliyoruz
+    final openingBalanceAsync = ref.watch(openingBalanceProvider);
+    final openingBalance = openingBalanceAsync.value ?? 0.0;
+    final transactions = ref.watch(transactionProvider).value ?? [];
+    final cashBalance = _calculateTotalBalance(transactions, openingBalance); // Burası dinamik olarak tüm işlemlere tepki verecek
+    
     return Scaffold(
       appBar: AppBar(
         title: const Text('Bütçe Takibi'),
@@ -207,19 +183,25 @@ class HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateMi
           ],
         ),
       ),
-      body: _isLoading
+      body: openingBalanceAsync.isLoading
           ? const Center(child: CircularProgressIndicator())
           : TabBarView(
               controller: _tabController,
               children: [
-                _buildCashTab(),
-                _buildInvestmentsTab(),
+                _buildCashTab(transactions, openingBalance), // İşlemleri arguman olarak ver
+                _buildInvestmentsTab(cashBalance), // Toplam nakit arguman
               ],
             ),
     );
   }
 
-  Widget _buildCashTab() {
+  Widget _buildCashTab(List<Transaction> transactions, double openingBalance) {
+    // Check budget alerts based on new changes (ideally this goes to Provider as well eventually, but fine here)
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _checkBudgetAlerts(transactions);
+    });
+    
+    final cashBalance = _calculateTotalBalance(transactions, openingBalance);
     return Column(
       children: [
                 // 0. Uyarı Kartı
@@ -357,11 +339,11 @@ class HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateMi
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
                             Text(
-                              "Toplam Bakiye: ₺${_totalBalance.toStringAsFixed(2)}",
+                              "Toplam Bakiye: ₺${cashBalance.toStringAsFixed(2)}",
                               style: TextStyle(
                                 fontSize: 20,
                                 fontWeight: FontWeight.bold,
-                                color: _totalBalance < 0
+                                color: cashBalance < 0
                                     ? Colors.red
                                     : Colors.green, // Duruma göre renk
                               ),
@@ -372,7 +354,7 @@ class HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateMi
                                 size: 20,
                                 color: Colors.grey,
                               ),
-                              onPressed: _editOpeningBalance,
+                              onPressed: () => _editOpeningBalance(openingBalance),
                               tooltip: 'Başlangıç Bakiyesini Düzenle',
                             ),
                           ],
@@ -407,12 +389,12 @@ class HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateMi
 
                 // 2. Bölüm: İşlem Listesi
                 Expanded(
-                  child: _transactions.isEmpty
+                  child: transactions.isEmpty
                       ? const Center(child: Text("Henüz işlem eklenmedi."))
                       : ListView.builder(
-                          itemCount: _transactions.length,
+                          itemCount: transactions.length,
                           itemBuilder: (ctx, index) {
-                            final tx = _transactions[index];
+                            final tx = transactions[index];
                             return Card(
                               margin: const EdgeInsets.symmetric(
                                 vertical: 8,
@@ -492,7 +474,13 @@ class HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateMi
             );
   }
 
-  Widget _buildInvestmentsTab() {
+  Widget _buildInvestmentsTab(double cashBalance) {
+    final investmentAsync = ref.watch(investmentProvider);
+    final investmentState = investmentAsync.value;
+    final investments = investmentState?.investments ?? [];
+    final totalInvestmentsValue = investmentState?.totalPortfolioValue ?? 0.0;
+    final netWorth = _calculateNetWorth(cashBalance, totalInvestmentsValue);
+
     return Column(
       children: [
         // Net Servet Kartı
@@ -506,11 +494,11 @@ class HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateMi
                 const Text('Net Servet', style: TextStyle(fontSize: 16, color: Colors.grey)),
                 const SizedBox(height: 8),
                 Text(
-                  "₺${_netWorth.toStringAsFixed(2)}",
+                  "₺${netWorth.toStringAsFixed(2)}",
                   style: TextStyle(
                     fontSize: 28,
                     fontWeight: FontWeight.bold,
-                    color: _netWorth < 0 ? Colors.red : Colors.green,
+                    color: netWorth < 0 ? Colors.red : Colors.green,
                   ),
                 ),
                 const Divider(height: 32),
@@ -520,14 +508,14 @@ class HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateMi
                     Column(
                       children: [
                         const Text('Nakit', style: TextStyle(fontSize: 14)),
-                        Text('₺${_totalBalance.toStringAsFixed(0)}', style: const TextStyle(fontWeight: FontWeight.bold)),
+                        Text('₺${cashBalance.toStringAsFixed(0)}', style: const TextStyle(fontWeight: FontWeight.bold)),
                       ],
                     ),
                     Container(height: 30, width: 1, color: Colors.grey.shade300),
                     Column(
                       children: [
                         const Text('Yatırım', style: TextStyle(fontSize: 14)),
-                        Text('₺${_totalInvestmentsValue.toStringAsFixed(0)}', style: const TextStyle(fontWeight: FontWeight.bold)),
+                        Text('₺${totalInvestmentsValue.toStringAsFixed(0)}', style: const TextStyle(fontWeight: FontWeight.bold)),
                       ],
                     ),
                   ],
@@ -539,65 +527,60 @@ class HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateMi
         
         // Yatırımlar Listesi
         Expanded(
-          child: _investments.isEmpty
+          child: investments.isEmpty
               ? const Center(child: Text("Henüz yatırım eklenmedi."))
               : ListView.builder(
-                  itemCount: _investments.length,
+                  itemCount: investments.length,
                   itemBuilder: (ctx, index) {
-                    final inv = _investments[index];
-                    return FutureBuilder<double>(
-                      future: _priceService.getLivePrice(inv.symbol),
-                      builder: (context, snapshot) {
-                        final livePrice = snapshot.data ?? 0.0;
-                        final currentValue = livePrice * inv.amount;
-                        final totalCost = inv.averageCost * inv.amount;
-                        final profit = currentValue - totalCost;
-                        final profitPercentage = totalCost > 0 ? (profit / totalCost) * 100 : 0.0;
-                        final isProfit = profit >= 0;
+                    final inv = investments[index];
+                    final livePrice = investmentState?.livePrices[inv.name] ?? inv.averageCost;
+                        
+                    final currentValue = livePrice * inv.amount;
+                    final totalCost = inv.averageCost * inv.amount;
+                    final profit = currentValue - totalCost;
+                    final profitPercentage = totalCost > 0 ? (profit / totalCost) * 100 : 0.0;
+                    final isProfit = profit >= 0;
 
-                        return Card(
-                          margin: const EdgeInsets.symmetric(vertical: 8, horizontal: 16),
-                          child: ListTile(
-                            leading: CircleAvatar(
-                              backgroundColor: const Color(0xFF197423).withOpacity(0.1),
-                              child: Text(inv.symbol, style: const TextStyle(color: Color(0xFF197423), fontWeight: FontWeight.bold)),
+                    return Card(
+                      margin: const EdgeInsets.symmetric(vertical: 8, horizontal: 16),
+                      child: ListTile(
+                        leading: CircleAvatar(
+                          backgroundColor: const Color(0xFF197423).withOpacity(0.1),
+                          child: Text(inv.symbol, style: const TextStyle(color: Color(0xFF197423), fontWeight: FontWeight.bold)),
+                        ),
+                        title: Text(inv.name, style: const TextStyle(fontWeight: FontWeight.bold)),
+                        subtitle: Text('${inv.amount} Adet • Maliyet: ₺${inv.averageCost}'),
+                        trailing: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          crossAxisAlignment: CrossAxisAlignment.end,
+                          children: [
+                            Text('₺${currentValue.toStringAsFixed(0)}', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                            Text(
+                              '${isProfit ? '+' : ''}₺${profit.toStringAsFixed(0)} (${isProfit ? '+' : ''}%${profitPercentage.toStringAsFixed(1)})',
+                              style: TextStyle(color: isProfit ? Colors.green : Colors.red, fontSize: 12, fontWeight: FontWeight.bold),
                             ),
-                            title: Text(inv.name, style: const TextStyle(fontWeight: FontWeight.bold)),
-                            subtitle: Text('${inv.amount} Adet • Maliyet: ₺${inv.averageCost}'),
-                            trailing: Column(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              crossAxisAlignment: CrossAxisAlignment.end,
-                              children: [
-                                Text('₺${currentValue.toStringAsFixed(0)}', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-                                Text(
-                                  '${isProfit ? '+' : ''}₺${profit.toStringAsFixed(0)} (${isProfit ? '+' : ''}%${profitPercentage.toStringAsFixed(1)})',
-                                  style: TextStyle(color: isProfit ? Colors.green : Colors.red, fontSize: 12, fontWeight: FontWeight.bold),
+                          ],
+                        ),
+                        onLongPress: () {
+                          showDialog(
+                            context: context,
+                            builder: (ctx) => AlertDialog(
+                              title: const Text('Yatırımı Sil'),
+                              content: const Text('Bu yatırımı portföyünüzden silmek istediğinize emin misiniz?'),
+                              actions: [
+                                TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('İptal')),
+                                TextButton(
+                                  onPressed: () async {
+                                    await ref.read(investmentProvider.notifier).deleteInvestment(inv.id);
+                                    Navigator.pop(ctx);
+                                  }, 
+                                  child: const Text('Sil', style: TextStyle(color: Colors.red))
                                 ),
                               ],
                             ),
-                            onLongPress: () {
-                              showDialog(
-                                context: context,
-                                builder: (ctx) => AlertDialog(
-                                  title: const Text('Yatırımı Sil'),
-                                  content: const Text('Bu yatırımı portföyünüzden silmek istediğinize emin misiniz?'),
-                                  actions: [
-                                    TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('İptal')),
-                                    TextButton(
-                                      onPressed: () async {
-                                        await DatabaseHelper.instance.deleteInvestment(inv.id);
-                                        _refreshTransactions();
-                                        Navigator.pop(ctx);
-                                      }, 
-                                      child: const Text('Sil', style: TextStyle(color: Colors.red))
-                                    ),
-                                  ],
-                                ),
-                              );
-                            },
-                          ),
-                        );
-                      }
+                          );
+                        },
+                      ),
                     );
                   },
                 ),

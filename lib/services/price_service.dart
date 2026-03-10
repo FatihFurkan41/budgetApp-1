@@ -1,7 +1,7 @@
 import 'dart:convert';
 import 'package:http/http.dart' as http;
 import '../models/investment.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 class PriceService {
   // Önbellek süresini 15 dakika olarak ayarlıyoruz
@@ -10,13 +10,13 @@ class PriceService {
   Future<double> getLivePrice(String symbol) async {
     final cleanSymbol = symbol.toUpperCase().trim();
 
-    // 1. Önbellekten (SharedPreferences) kontrol et
-    final prefs = await SharedPreferences.getInstance();
+    // 1. Önbellekten (FlutterSecureStorage) kontrol et
+    const storage = FlutterSecureStorage();
     final cachedPriceKey = 'price_cache_$cleanSymbol';
     final cachedTimeKey = 'time_cache_$cleanSymbol';
 
-    final cachedPriceStr = prefs.getString(cachedPriceKey);
-    final cachedTimeStr = prefs.getString(cachedTimeKey);
+    final cachedPriceStr = await storage.read(key: cachedPriceKey);
+    final cachedTimeStr = await storage.read(key: cachedTimeKey);
 
     if (cachedPriceStr != null && cachedTimeStr != null) {
       final cachedTime = DateTime.parse(cachedTimeStr);
@@ -60,10 +60,10 @@ class PriceService {
           print('Desteklenmeyen yatırım sembolü: $cleanSymbol');
       }
 
-      // 3. Fiyat başarıyla alındıysa kalıcı önbelleğe (SharedPreferences) kaydet
+      // 3. Fiyat başarıyla alındıysa kalıcı önbelleğe (FlutterSecureStorage) kaydet
       if (price > 0) {
-        await prefs.setString(cachedPriceKey, price.toString());
-        await prefs.setString(cachedTimeKey, DateTime.now().toIso8601String());
+        await storage.write(key: cachedPriceKey, value: price.toString());
+        await storage.write(key: cachedTimeKey, value: DateTime.now().toIso8601String());
         print('$cleanSymbol yeni fiyat kaydedildi: $price ₺');
       } else if (cachedPriceStr != null) {
         // Eğer API'den hata yüzünden 0 döndüyse ve önbellekte varsa, eski fiyatı fallback olarak döndür

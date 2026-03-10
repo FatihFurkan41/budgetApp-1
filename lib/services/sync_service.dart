@@ -1,12 +1,23 @@
 import 'dart:async'; // StreamSubscription için
 import 'package:cloud_firestore/cloud_firestore.dart' hide Transaction;
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'database_helper.dart';
 import '../models/transaction.dart';
 import '../models/category.dart';
 import '../models/subscription.dart';
 import '../models/investment.dart';
+import '../repositories/transaction_repository.dart';
+import '../repositories/category_repository.dart';
+import '../repositories/subscription_repository.dart';
+import '../repositories/investment_repository.dart';
+import 'package:flutter/foundation.dart' hide Category;
 
 class SyncService {
+  // Singleton Pattern
+  static final SyncService _instance = SyncService._internal();
+  factory SyncService() => _instance;
+  SyncService._internal();
+
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
   
   // Sonsuz döngüyü önlemek için flag
@@ -23,10 +34,15 @@ class SyncService {
     // 1. Yerel verileri çek
     final userDoc = _firestore.collection('users').doc(uid); 
 
-    final transactions = await DatabaseHelper.instance.getAllTransactions();
-    final categories = await DatabaseHelper.instance.getAllCategories(); // Tüm kategorileri al
-    final subscriptions = await DatabaseHelper.instance.getAllSubscriptions();
-    final investments = await DatabaseHelper.instance.getAllInvestments();
+    final transactionRepository = TransactionRepository();
+    final categoryRepository = CategoryRepository();
+    final subscriptionRepository = SubscriptionRepository();
+    final investmentRepository = InvestmentRepository();
+
+    final transactions = await transactionRepository.getAllTransactions();
+    final categories = await categoryRepository.getAllCategories(); // Tüm kategorileri al
+    final subscriptions = await subscriptionRepository.getAllSubscriptions();
+    final investments = await investmentRepository.getAllInvestments();
     
     // Silinmiş öğeleri çek
     final deletedItems = await DatabaseHelper.instance.getDeletedItems();
@@ -62,11 +78,16 @@ class SyncService {
         }
       }
 
-      // Son chunk ise timestamp güncelle
+      // Son chunk ise timestamp güncelle (Ayrıca opening balance ekle)
       if (end == allDocs.length) {
+        const storage = FlutterSecureStorage();
+        final balanceStr = await storage.read(key: 'opening_balance');
+        final openingBalance = balanceStr != null ? double.parse(balanceStr) : 0.0;
+
         batch.set(userDoc, {
-        'last_backup': FieldValue.serverTimestamp(),
-        'platform': 'android_ios_flutter',
+          'last_backup': FieldValue.serverTimestamp(),
+          'platform': 'android_ios_flutter',
+          'opening_balance': openingBalance,
         }, SetOptions(merge: true));
       }
 
@@ -84,36 +105,51 @@ class SyncService {
     _isRestoring = true; // Yükleme sırasında backup tetikleme
     try {
       final userDoc = _firestore.collection('users').doc(uid);
+      final userDocSnapshot = await userDoc.get();
+
+      if (userDocSnapshot.exists) {
+        final data = userDocSnapshot.data() as Map<String, dynamic>;
+        if (data.containsKey('opening_balance')) {
+          const storage = FlutterSecureStorage();
+          await storage.write(key: 'opening_balance', value: data['opening_balance'].toString());
+        }
+      }
 
     // 1. Transactions
     final txSnapshot = await userDoc.collection('transactions').get();
+    final transactionRepository = TransactionRepository();
     for (var doc in txSnapshot.docs) {
       final tx = Transaction.fromMap(doc.data());
-      await DatabaseHelper.instance.insertTransaction(tx);
+      await transactionRepository.insertTransaction(tx);
     }
 
     // 2. Categories
     final catSnapshot = await userDoc.collection('categories').get();
+    final categoryRepository = CategoryRepository();
     for (var doc in catSnapshot.docs) {
       final cat = Category.fromMap(doc.data());
-      await DatabaseHelper.instance.insertCategory(cat);
+      await categoryRepository.insertCategory(cat);
     }
 
     // 3. Subscriptions
     final subSnapshot = await userDoc.collection('subscriptions').get();
+    final subscriptionRepository = SubscriptionRepository();
     for (var doc in subSnapshot.docs) {
       final sub = Subscription.fromMap(doc.data());
-      await DatabaseHelper.instance.insertSubscription(sub);
+      await subscriptionRepository.insertSubscription(sub);
     }
 
     // 4. Investments
     final invSnapshot = await userDoc.collection('investments').get();
+    final investmentRepository = InvestmentRepository();
     for (var doc in invSnapshot.docs) {
       final inv = Investment.fromMap(doc.data());
-      await DatabaseHelper.instance.insertInvestment(inv);
+      await investmentRepository.insertInvestment(inv);
     }
     } finally {
       _isRestoring = false;
+      // UI'i guncellemeye zorla
+      DatabaseHelper.instance.syncUpdateStreamController.add(null);
     }
   }
 
@@ -143,14 +179,27 @@ class SyncService {
         try {
           for (var change in snapshot.docChanges) {
              if (change.type == DocumentChangeType.added || change.type == DocumentChangeType.modified) {
-               final tx = Transaction.fromMap(change.doc.data()!);
-               await DatabaseHelper.instance.insertTransaction(tx);
-             } else if (change.type == DocumentChangeType.removed) {
-               await DatabaseHelper.instance.deleteTransaction(change.doc.id);
+            try {
+               final tx = Transaction.fromMap(change.doc.data() as Map<String, dynamic>);
+               final repo = TransactionRepository();
+               await repo.insertTransaction(tx);
+            } catch (e) {
+              debugPrint("Transaction parse error: $e");
+            }
+          } else if (change.type == DocumentChangeType.removed) {
+             try {
+               final repo = TransactionRepository();
+               await repo.deleteTransaction(change.doc.id);
+             } catch (e) {
+               debugPrint("Transaction delete error: $e");
              }
+          }
           }
         } finally {
           _isRestoring = false;
+          if (snapshot.docChanges.isNotEmpty) {
+            DatabaseHelper.instance.syncUpdateStreamController.add(null);
+          }
         }
       })
     );
@@ -164,14 +213,27 @@ class SyncService {
         try {
           for (var change in snapshot.docChanges) {
              if (change.type == DocumentChangeType.added || change.type == DocumentChangeType.modified) {
-               final cat = Category.fromMap(change.doc.data()!);
-               await DatabaseHelper.instance.insertCategory(cat);
-             } else if (change.type == DocumentChangeType.removed) {
-               await DatabaseHelper.instance.deleteCategory(change.doc.id);
+             try {
+               final cat = Category.fromMap(change.doc.data() as Map<String, dynamic>);
+               final repo = CategoryRepository();
+               await repo.insertCategory(cat);
+             } catch (e) {
+               debugPrint("Category parse error: $e");
              }
+          } else if (change.type == DocumentChangeType.removed) {
+             try {
+               final repo = CategoryRepository();
+               await repo.deleteCategory(change.doc.id);
+             } catch (e) {
+               debugPrint("Category delete error: $e");
+             }
+          }
           }
         } finally {
           _isRestoring = false;
+          if (snapshot.docChanges.isNotEmpty) {
+            DatabaseHelper.instance.syncUpdateStreamController.add(null);
+          }
         }
       })
     );
@@ -185,14 +247,27 @@ class SyncService {
         try {
           for (var change in snapshot.docChanges) {
              if (change.type == DocumentChangeType.added || change.type == DocumentChangeType.modified) {
-               final sub = Subscription.fromMap(change.doc.data()!);
-               await DatabaseHelper.instance.insertSubscription(sub);
-             } else if (change.type == DocumentChangeType.removed) {
-               await DatabaseHelper.instance.deleteSubscription(change.doc.id);
+             try {
+               final sub = Subscription.fromMap(change.doc.data() as Map<String, dynamic>);
+               final repo = SubscriptionRepository();
+               await repo.insertSubscription(sub);
+             } catch (e) {
+               debugPrint("Subscription parse error: $e");
              }
+          } else if (change.type == DocumentChangeType.removed) {
+             try {
+               final repo = SubscriptionRepository();
+               await repo.deleteSubscription(change.doc.id);
+             } catch (e) {
+               debugPrint("Subscription delete error: $e");
+             }
+          }
           }
         } finally {
           _isRestoring = false;
+          if (snapshot.docChanges.isNotEmpty) {
+            DatabaseHelper.instance.syncUpdateStreamController.add(null);
+          }
         }
       })
     );
@@ -205,14 +280,27 @@ class SyncService {
         try {
           for (var change in snapshot.docChanges) {
              if (change.type == DocumentChangeType.added || change.type == DocumentChangeType.modified) {
-               final inv = Investment.fromMap(change.doc.data()!);
-               await DatabaseHelper.instance.insertInvestment(inv);
-             } else if (change.type == DocumentChangeType.removed) {
-               await DatabaseHelper.instance.deleteInvestment(change.doc.id);
+             try {
+               final inv = Investment.fromMap(change.doc.data() as Map<String, dynamic>);
+               final repo = InvestmentRepository();
+               await repo.insertInvestment(inv);
+             } catch (e) {
+               debugPrint("Investment parse error: $e");
              }
+          } else if (change.type == DocumentChangeType.removed) {
+             try {
+               final repo = InvestmentRepository();
+               await repo.deleteInvestment(change.doc.id);
+             } catch (e) {
+               debugPrint("Investment delete error: $e");
+             }
+          }
           }
         } finally {
           _isRestoring = false;
+          if (snapshot.docChanges.isNotEmpty) {
+            DatabaseHelper.instance.syncUpdateStreamController.add(null);
+          }
         }
       })
     );

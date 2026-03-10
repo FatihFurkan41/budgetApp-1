@@ -1,6 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'main_screen.dart';
 
 class OnboardingScreen extends StatefulWidget {
@@ -31,8 +31,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     });
 
     // Onboarding tamamlandı olarak işaretle
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool('onboarding_completed', true);
+    const storage = FlutterSecureStorage();
+    await storage.write(key: 'onboarding_completed', value: 'true');
     
     if (mounted) {
       Navigator.of(context).pushReplacement(

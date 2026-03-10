@@ -1,6 +1,7 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:flutter/foundation.dart'; // kIsWeb ve debugPrint için
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'sync_service.dart';
 import 'database_helper.dart';
 
@@ -61,6 +62,67 @@ class AuthService {
     }
   }
 
+  // E-posta ve Şifre ile Kayıt Ol
+  Future<User?> signUpWithEmail(String email, String password) async {
+    try {
+      final UserCredential userCredential = await _auth.createUserWithEmailAndPassword(
+        email: email,
+        password: password,
+      );
+
+      if (userCredential.user != null) {
+        debugPrint("E-posta ile Kayıt Başarılı: ${userCredential.user!.email}");
+        await SyncService().backupLocalToCloud(userCredential.user!.uid);
+        SyncService().startListeningWith(userCredential.user!.uid);
+      }
+      return userCredential.user;
+    } catch (e) {
+      debugPrint("E-posta Kayıt Hatası: $e");
+      rethrow;
+    }
+  }
+
+  // E-posta ve Şifre ile Giriş Yap
+  Future<User?> signInWithEmail(String email, String password) async {
+    try {
+      final UserCredential userCredential = await _auth.signInWithEmailAndPassword(
+        email: email,
+        password: password,
+      );
+
+      if (userCredential.user != null) {
+        debugPrint("E-posta ile Giriş Başarılı. Veriler geri yükleniyor...");
+        try {
+          await SyncService().restoreCloudToLocal(userCredential.user!.uid);
+        } catch (e) {
+          debugPrint("Veri geri yükleme hatası: $e");
+        }
+        
+        try {
+          await SyncService().backupLocalToCloud(userCredential.user!.uid);
+        } catch (e) {
+          debugPrint("İlk yedekleme hatası: $e");
+        }
+        SyncService().startListeningWith(userCredential.user!.uid);
+      }
+      return userCredential.user;
+    } catch (e) {
+      debugPrint("E-posta Giriş Hatası: $e");
+      rethrow;
+    }
+  }
+
+  // Şifre Sıfırlama E-postası Gönder
+  Future<void> sendPasswordResetEmail(String email) async {
+    try {
+      await _auth.sendPasswordResetEmail(email: email);
+      debugPrint("Şifre sıfırlama e-postası gönderildi: $email");
+    } catch (e) {
+      debugPrint("Şifre sıfırlama hatası: $e");
+      rethrow;
+    }
+  }
+
   // Çıkış Yap
   Future<void> signOut() async {
     // Dinlemeyi durdur
@@ -71,5 +133,9 @@ class AuthService {
     
     // Çıkış yapıldığında yerel veritabanını sıfırla
     await DatabaseHelper.instance.clearAllData();
+
+    // Başlangıç parasını da sıfırla (Cihaz hafızasından)
+    const storage = FlutterSecureStorage();
+    await storage.delete(key: 'opening_balance');
   }
 }

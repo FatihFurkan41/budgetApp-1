@@ -6,7 +6,7 @@ import 'package:flutter_timezone/flutter_timezone.dart';
 import 'package:flutter/material.dart' show Color; // Color kullanımı için
 import 'dart:io';
 import 'dart:math';
-import 'package:shared_preferences/shared_preferences.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 class NotificationService {
   static final NotificationService _instance = NotificationService._internal();
@@ -171,8 +171,8 @@ class NotificationService {
 
   // Bildirimleri aç/kapa
   Future<void> toggleNotifications(bool enabled) async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool(_prefNotificationsEnabled, enabled);
+    const storage = FlutterSecureStorage();
+    await storage.write(key: _prefNotificationsEnabled, value: enabled.toString());
 
     if (enabled) {
       await scheduleSevenDayNotifications();
@@ -185,8 +185,9 @@ class NotificationService {
 
   // Bildirim durumu açık mı?
   Future<bool> isNotificationsEnabled() async {
-    final prefs = await SharedPreferences.getInstance();
-    return prefs.getBool(_prefNotificationsEnabled) ?? true;
+    const storage = FlutterSecureStorage();
+    final status = await storage.read(key: _prefNotificationsEnabled);
+    return status != 'false'; // Varsayılan true
   }
 
   // 7 günlük döngüyü kur

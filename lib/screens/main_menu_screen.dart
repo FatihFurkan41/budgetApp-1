@@ -1,14 +1,18 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:uuid/uuid.dart';
 import '../models/transaction.dart';
 import '../models/category.dart';
 import '../models/subscription.dart';
-import '../services/database_helper.dart';
 import '../services/notification_service.dart';
 import 'category_edit_screen.dart';
 
-class MainMenuScreen extends StatefulWidget {
+import '../providers/transaction_provider.dart';
+import '../providers/subscription_provider.dart';
+import '../providers/category_provider.dart';
+
+class MainMenuScreen extends ConsumerStatefulWidget {
   final Transaction? transactionToEdit;
 
   const MainMenuScreen({
@@ -17,10 +21,10 @@ class MainMenuScreen extends StatefulWidget {
   });
 
   @override
-  State<MainMenuScreen> createState() => _MainMenuScreenState();
+  ConsumerState<MainMenuScreen> createState() => _MainMenuScreenState();
 }
 
-class _MainMenuScreenState extends State<MainMenuScreen> {
+class _MainMenuScreenState extends ConsumerState<MainMenuScreen> {
   bool _isExpense = true; // Varsayılan olarak "Gider"
   DateTime _selectedDate = DateTime.now();
   
@@ -32,7 +36,7 @@ class _MainMenuScreenState extends State<MainMenuScreen> {
   final _noteController = TextEditingController();
   List<Category> _categories = [];
   Category? _selectedCategory;
-  bool _isLoading = true;
+  bool _isInit = true; // Use this variable to select the category on the first build frame
 
   // Abonelik / Tekrar durumu
   bool _isRecurring = false;
@@ -50,34 +54,6 @@ class _MainMenuScreenState extends State<MainMenuScreen> {
       _selectedDate = tx.date;
       _isExpense = tx.isExpense;
     }
-
-    _loadCategories();
-  }
-
-  Future<void> _loadCategories() async {
-    setState(() => _isLoading = true);
-    final categories = await DatabaseHelper.instance.getAllCategories(
-      isExpense: _isExpense,
-    );
-    setState(() {
-      _categories = categories;
-      
-      // Eğer düzenleme modundaysak ve kategori listesi yüklendiyse, doğru kategoriyi seç
-      if (widget.transactionToEdit != null) {
-        try {
-          _selectedCategory = _categories.firstWhere(
-            (cat) => cat.id == widget.transactionToEdit!.categoryId,
-          );
-        } catch (e) {
-          // Kategori silinmiş olabilir
-          _selectedCategory = null; 
-        }
-      } else {
-        _selectedCategory = null; 
-      }
-      
-      _isLoading = false;
-    });
   }
 
   Future<void> _selectDate() async {
@@ -177,7 +153,7 @@ class _MainMenuScreenState extends State<MainMenuScreen> {
 
     if (widget.transactionToEdit != null && !isGhost) {
       // Güncelleme (Sadece gerçek işlemse)
-      await DatabaseHelper.instance.updateTransaction(transaction);
+      await ref.read(transactionProvider.notifier).updateTransaction(transaction);
       
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -207,7 +183,7 @@ class _MainMenuScreenState extends State<MainMenuScreen> {
           note: _noteController.text,
           isActive: true,
         );
-        await DatabaseHelper.instance.insertSubscription(subscription);
+        await ref.read(subscriptionProvider.notifier).addSubscription(subscription);
         subscriptionId = subId;
         
         // Bildirim Planla
@@ -231,7 +207,7 @@ class _MainMenuScreenState extends State<MainMenuScreen> {
         subscriptionId: subscriptionId,
       );
 
-      await DatabaseHelper.instance.insertTransaction(newTransaction);
+      await ref.read(transactionProvider.notifier).addTransaction(newTransaction);
 
       // Formu temizle
       _amountController.clear();
@@ -264,6 +240,22 @@ class _MainMenuScreenState extends State<MainMenuScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // 1. Kategorileri Riverpod üzerinden al
+    final allCategories = ref.watch(categoryProvider).value ?? [];
+    _categories = allCategories.where((c) => c.isExpense == _isExpense).toList();
+
+    // Sadece ilk render aşamasında transaction edit varsayılan kategori seçimini yap
+    if (_isInit && widget.transactionToEdit != null) {
+      try {
+        _selectedCategory = _categories.firstWhere(
+          (cat) => cat.id == widget.transactionToEdit!.categoryId,
+        );
+      } catch (e) {
+        _selectedCategory = null;
+      }
+      _isInit = false; // Sonraki build'lerde UI seçimini bozma
+    }
+
     // Scaffold ekliyoruz çünkü bu ekran Takvimden push edildiğinde
     // parent Scaffold bulamıyor ve siyah ekran oluyor.
     return Scaffold(
@@ -271,16 +263,6 @@ class _MainMenuScreenState extends State<MainMenuScreen> {
       body: SafeArea(
         child: Column(
           children: [
-            // AppBar benzeri Header (Opsiyonel, zaten tasarımda yoktu sadece renk vardı)
-            /* 
-            Container(
-              height: kToolbarHeight,
-              color: Colors.blueAccent.withValues(alpha: 0.1),
-              alignment: Alignment.center,
-              child: const Text('Gelir/Gider', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-            ),
-            */
-            
             Expanded( // Geri kalan alan
               child: Builder(
                 builder: (context) {
@@ -296,13 +278,13 @@ class _MainMenuScreenState extends State<MainMenuScreen> {
                           if (details.primaryVelocity! > 0 && !_isExpense) {
                             setState(() {
                               _isExpense = true;
+                              _selectedCategory = null; // List değişeceği için resetle
                             });
-                            _loadCategories();
                           } else if (details.primaryVelocity! < 0 && _isExpense) {
                             setState(() {
                               _isExpense = false;
+                              _selectedCategory = null;
                             });
-                            _loadCategories();
                           }
                         }
                       },
@@ -320,8 +302,8 @@ class _MainMenuScreenState extends State<MainMenuScreen> {
                                 onTap: () {
                                   setState(() {
                                     _isExpense = true;
+                                    _selectedCategory = null;
                                   });
-                                  _loadCategories();
                                 },
                                 child: Container(
                                   padding: const EdgeInsets.symmetric(vertical: 12),
@@ -346,8 +328,8 @@ class _MainMenuScreenState extends State<MainMenuScreen> {
                                 onTap: () {
                                   setState(() {
                                     _isExpense = false;
+                                    _selectedCategory = null;
                                   });
-                                  _loadCategories();
                                 },
                                 child: Container(
                                   padding: const EdgeInsets.symmetric(vertical: 12),
@@ -501,7 +483,6 @@ class _MainMenuScreenState extends State<MainMenuScreen> {
                                       builder: (context) => const CategoryEditScreen(),
                                     ),
                                   );
-                                  _loadCategories();
                                 },
                                 icon: const Icon(Icons.edit, size: 18),
                                 label: const Text(
@@ -514,16 +495,14 @@ class _MainMenuScreenState extends State<MainMenuScreen> {
                           const SizedBox(height: 8),
   
                           // Kategori Grid
-                          _isLoading
-                              ? const Center(child: CircularProgressIndicator())
-                              : _categories.isEmpty
-                                  ? const Center(
-                                      child: Padding(
-                                        padding: EdgeInsets.all(32.0),
-                                        child: Text('Henüz kategori eklenmemiş'),
-                                      ),
-                                    )
-                                  : GridView.builder(
+                          _categories.isEmpty
+                              ? const Center(
+                                  child: Padding(
+                                    padding: EdgeInsets.all(32.0),
+                                    child: Text('Henüz kategori eklenmemiş'),
+                                  ),
+                                )
+                              : GridView.builder(
                                       shrinkWrap: true,
                                       physics: const NeverScrollableScrollPhysics(),
                                       gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
@@ -731,3 +710,4 @@ class _MainMenuScreenState extends State<MainMenuScreen> {
     }
   }
 }
+

@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import '../models/category.dart';
-import '../services/database_helper.dart';
+import '../repositories/category_repository.dart';
 import 'package:uuid/uuid.dart';
 
 class AddCategoryScreen extends StatefulWidget {
@@ -96,7 +96,8 @@ class _AddCategoryScreenState extends State<AddCategoryScreen> {
       isExpense: widget.isExpense,
     );
 
-    await DatabaseHelper.instance.insertCategory(category);
+    final repo = CategoryRepository();
+    await repo.insertCategory(category);
     
     if (mounted) {
       Navigator.of(context).pop();

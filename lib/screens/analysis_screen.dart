@@ -1,111 +1,35 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:intl/intl.dart';
-import '../models/transaction.dart';
 import '../models/category.dart';
-import '../services/database_helper.dart';
 import 'category_detail_screen.dart';
+import '../providers/analysis_provider.dart';
+import '../providers/category_provider.dart';
 
-class AnalysisScreen extends StatefulWidget {
+class AnalysisScreen extends ConsumerStatefulWidget {
   const AnalysisScreen({super.key});
 
   @override
-  State<AnalysisScreen> createState() => _AnalysisScreenState();
+  ConsumerState<AnalysisScreen> createState() => _AnalysisScreenState();
 }
 
-class _AnalysisScreenState extends State<AnalysisScreen> {
-  DateTime _selectedDate = DateTime.now();
-  bool _isMonthView = true; // true: Month, false: Year
-  bool _showExpense = true; // true: Gider, false: Gelir
-  List<Transaction> _allTransactions = [];
-  List<Category> _categories = [];
-  Map<String, double> _categoryTotals = {};
-  double _totalExpense = 0;
-  bool _isLoading = true;
+class _AnalysisScreenState extends ConsumerState<AnalysisScreen> {
 
-  @override
-  void initState() {
-    super.initState();
-    _loadData();
-  }
-
-  Future<void> _loadData() async {
-    setState(() => _isLoading = true);
-    
-    // 1. İşlemleri Çek
-    final transactions = await DatabaseHelper.instance.getAllTransactions();
-    // 2. Kategorileri Çek (Sadece giderler için analiz yapıyoruz şuanlık, user isteği genelde gider analizi olur)
-    // Ancak her kategoriye ihtiyacımız var çünkü transactionlar categoryId tutuyor.
-    final categories = await DatabaseHelper.instance.getAllCategories(isExpense: true);
-    final incomeCategories = await DatabaseHelper.instance.getAllCategories(isExpense: false);
-    
-    final allCats = [...categories, ...incomeCategories];
-
-    // 3. Verileri İşle
-    _processData(transactions, allCats);
-  }
-
-  void _processData(List<Transaction> transactions, List<Category> categories) {
-    double total = 0;
-    Map<String, double> totals = {};
-
-    for (var tx in transactions) {
-      // Toggle durumuna göre filtrele (Gelir mi Gider mi?)
-      if (tx.isExpense != _showExpense) continue;
-
-      bool inRange = false;
-      if (_isMonthView) {
-        if (tx.date.year == _selectedDate.year && tx.date.month == _selectedDate.month) {
-          inRange = true;
-        }
-      } else {
-        if (tx.date.year == _selectedDate.year) {
-          inRange = true;
-        }
-      }
-
-      if (inRange) {
-        total += tx.amount;
-        totals[tx.categoryId ?? 'unknown'] = (totals[tx.categoryId ?? 'unknown'] ?? 0) + tx.amount;
-      }
-    }
-
-    setState(() {
-      _allTransactions = transactions;
-      _categories = categories;
-      _categoryTotals = totals;
-      _totalExpense = total;
-      _isLoading = false;
-    });
-  }
-
-  void _changeDate(int offset) {
-    setState(() {
-      if (_isMonthView) {
-        _selectedDate = DateTime(_selectedDate.year, _selectedDate.month + offset);
-      } else {
-        _selectedDate = DateTime(_selectedDate.year + offset);
-      }
-      _isLoading = true; 
-    });
-    // Yeniden işlemeye gerek yok aslında, sadece filtre değişti ama temiz olsun diye loadData çağırabiliriz
-    // veya sadece processData çağırabiliriz ama tx listesi elimizde.
-    _processData(_allTransactions, _categories);
-  }
-
-  bool get _canGoForward {
+  bool _canGoForward(DateTime selectedDate, bool isMonthView) {
     final now = DateTime.now();
-    if (_isMonthView) {
-      return _selectedDate.year < now.year || 
-             (_selectedDate.year == now.year && _selectedDate.month < now.month);
+    if (isMonthView) {
+      return selectedDate.year < now.year || 
+             (selectedDate.year == now.year && selectedDate.month < now.month);
     } else {
-      return _selectedDate.year < now.year;
+      return selectedDate.year < now.year;
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    if (_isLoading) return const Center(child: CircularProgressIndicator());
+    final analysisState = ref.watch(analysisProvider);
+    final analysisController = ref.read(analysisProvider.notifier);
 
     return Scaffold(
       appBar: AppBar(
@@ -152,8 +76,8 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
                                   ),
                                   child: Row(
                                     children: [
-                                      _buildToggleItem('Ay', true),
-                                      _buildToggleItem('Yıl', false),
+                                      _buildToggleItem('Ay', true, analysisState, analysisController),
+                                      _buildToggleItem('Yıl', false, analysisState, analysisController),
                                     ],
                                   ),
                                 ),
@@ -163,14 +87,14 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
                                 child: Container(
                                   padding: const EdgeInsets.all(4),
                                   decoration: BoxDecoration(
-                                    color: _showExpense ? Colors.red[50] : Colors.green[50],
+                                    color: analysisState.showExpense ? Colors.red.withValues(alpha: 0.1) : Colors.green.withValues(alpha: 0.1),
                                     borderRadius: BorderRadius.circular(20),
-                                    border: Border.all(color: _showExpense ? Colors.red.withOpacity(0.3) : Colors.green.withOpacity(0.3)),
+                                    border: Border.all(color: analysisState.showExpense ? Colors.red.withValues(alpha: 0.3) : Colors.green.withValues(alpha: 0.3)),
                                   ),
                                   child: Row(
                                     children: [
-                                      _buildTypeToggleItem('Gider', true),
-                                      _buildTypeToggleItem('Gelir', false),
+                                      _buildTypeToggleItem('Gider', true, analysisState, analysisController),
+                                      _buildTypeToggleItem('Gelir', false, analysisState, analysisController),
                                     ],
                                   ),
                                 ),
@@ -187,20 +111,20 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
                             children: [
                               IconButton(
                                 icon: const Icon(Icons.chevron_left),
-                                onPressed: () => _changeDate(-1),
+                                onPressed: () => analysisController.changeDate(-1),
                               ),
                               Text(
-                                _isMonthView 
-                                  ? DateFormat('MMMM yyyy', 'tr').format(_selectedDate)
-                                  : DateFormat('yyyy', 'tr').format(_selectedDate),
+                                analysisState.isMonthView 
+                                  ? DateFormat('MMMM yyyy', 'tr').format(analysisState.selectedDate)
+                                  : DateFormat('yyyy', 'tr').format(analysisState.selectedDate),
                                 style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
                               ),
                               IconButton(
                                 icon: Icon(
                                   Icons.chevron_right, 
-                                  color: _canGoForward ? null : Colors.grey,
+                                  color: _canGoForward(analysisState.selectedDate, analysisState.isMonthView) ? null : Colors.grey,
                                 ),
-                                onPressed: _canGoForward ? () => _changeDate(1) : null,
+                                onPressed: _canGoForward(analysisState.selectedDate, analysisState.isMonthView) ? () => analysisController.changeDate(1) : null,
                               ),
                             ],
                           ),
@@ -208,55 +132,65 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
 
                         const SizedBox(height: 10),
 
-                        // Pasta Grafik
+                        // TAB 1: Harcama Analizi
                         Expanded(
-                          flex: 4,
-                          child: _totalExpense == 0 
-                            ? const Center(child: Text("Bu dönemde veri yok"))
-                            : Stack(
-                                alignment: Alignment.center,
+                          child: Column(
+                            children: [
+                              if (analysisState.expenseTotals.isEmpty && analysisState.incomeTotals.isEmpty)
+                                const Expanded(child: Center(child: Text('Bu döneme ait işlem bulunmuyor.')))
+                              else ...[
+                      Expanded(
+                        flex: 4,
+                        child:  Row(
+                          children: [
+                            Expanded(
+                              flex: 3,
+                              child: PieChart(
+                                PieChartData(
+                                  sectionsSpace: 2,
+                                  centerSpaceRadius: 40,
+                                  sections: _buildPieChartSections(analysisState),
+                                ),
+                              ),
+                            ),
+                            Expanded(
+                              flex: 2,
+                              child: Column(
+                                mainAxisAlignment: MainAxisAlignment.center,
                                 children: [
-                                  PieChart(
-                                    PieChartData(
-                                      sectionsSpace: 2,
-                                      centerSpaceRadius: 60,
-                                      sections: _getSections(),
+                                  const Text('Toplam'),
+                                  Text(
+                                    '₺${(analysisState.showExpense ? analysisState.totalExpense : analysisState.totalIncome).toStringAsFixed(0)}',
+                                    style: TextStyle(
+                                      fontSize: 20, 
+                                      fontWeight: FontWeight.bold,
+                                      color: analysisState.showExpense ? Colors.red : Colors.green,
                                     ),
                                   ),
-                                  Column(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      const Text('Toplam'),
-                                      Text(
-                                        '₺${_totalExpense.toStringAsFixed(0)}',
-                                        style: TextStyle(
-                                          fontSize: 20, 
-                                          fontWeight: FontWeight.bold,
-                                          color: _showExpense ? Colors.red : Colors.green,
-                                        ),
-                                      ),
-                                    ],
-                                  )
                                 ],
                               ),
+                            ),
+                          ],
                         ),
+                      ),
 
                         const SizedBox(height: 10),
 
-                        // Kategori Listesi
                         Expanded(
                           flex: 5,
                           child: ListView.separated(
-                            itemCount: _categoryTotals.length,
+                            itemCount: (analysisState.showExpense ? analysisState.expenseTotals : analysisState.incomeTotals).length,
                             separatorBuilder: (c, i) => const Divider(height: 1),
                             itemBuilder: (context, index) {
-                              final catId = _categoryTotals.keys.elementAt(index);
-                              final amount = _categoryTotals[catId]!;
-                              final category = _categories.firstWhere(
+                              final currentTotals = analysisState.showExpense ? analysisState.expenseTotals : analysisState.incomeTotals;
+                              final catId = currentTotals.keys.elementAt(index);
+                              final amount = currentTotals[catId]!;
+                              final category = analysisState.categories.firstWhere(
                                 (c) => c.id == catId,
-                                orElse: () => Category(id: 'unknown', name: 'Bilinmeyen', icon: 'help', color: 0xFF9E9E9E, isExpense: true),
+                                orElse: () => Category(id: 'unknown', name: 'Bilinmeyen', icon: 'help', color: 0xFF9E9E9E, isExpense: analysisState.showExpense),
                               );
-                              final percentage = (amount / _totalExpense * 100);
+                              final totalAmount = analysisState.showExpense ? analysisState.totalExpense : analysisState.totalIncome;
+                              final percentage = totalAmount > 0 ? (amount / totalAmount * 100) : 0;
 
                               return ListTile(
                                 leading: CircleAvatar(
@@ -270,8 +204,8 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
                                 title: Text(category.name),
                                 subtitle: Text('%${percentage.toStringAsFixed(1)}'),
                                 trailing: Text(
-                                  '${_showExpense ? '-' : '+'}₺${amount.toStringAsFixed(0)}',
-                                  style: TextStyle(fontWeight: FontWeight.bold, color: _showExpense ? Colors.red : Colors.green),
+                                  '${analysisState.showExpense ? '-' : '+'}₺${amount.toStringAsFixed(0)}',
+                                  style: TextStyle(fontWeight: FontWeight.bold, color: analysisState.showExpense ? Colors.red : Colors.green),
                                 ),
                                 onTap: () {
                                   Navigator.push(
@@ -280,9 +214,9 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
                                       builder: (context) => CategoryDetailScreen(
                                         categoryId: catId,
                                         categoryName: category.name,
-                                        date: _selectedDate,
-                                        isMonthView: _isMonthView,
-                                        isExpense: _showExpense,
+                                        date: analysisState.selectedDate,
+                                        isMonthView: analysisState.isMonthView,
+                                        isExpense: analysisState.showExpense,
                                       ),
                                     ),
                                   );
@@ -291,30 +225,30 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
                             },
                           ),
                         ),
-                    ],
-                  ),
-
-                  // TAB 2: Bütçe Durumu
-                  _buildBudgetStatusTab(),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
+                    ], // closes else ...[
+                  ], // closes Column children
+                ), // closes Column (Harcama Analizi)
+                        ), // closes Expanded
+               ], // closes Tab 1 Column children
+              ), // closes Tab 1 Column
+              
+              // TAB 2: Bütçe Durumu
+              _buildBudgetStatusTab(analysisState),
+            ], // closes TabBarView children
+          ), // closes TabBarView
+        ), // closes Expanded
+      ], // closes main Column children
+    ), // closes main Column
+  ), // closes DefaultTabController
+); // closes Scaffold
   }
 
-  Widget _buildToggleItem(String text, bool isMonth) {
-    final isSelected = _isMonthView == isMonth;
+  Widget _buildToggleItem(String text, bool isMonth, AnalysisState state, AnalysisController controller) {
+    final isSelected = state.isMonthView == isMonth;
     return Expanded(
       child: GestureDetector(
         onTap: () {
-          setState(() {
-            _isMonthView = isMonth;
-            _isLoading = true; // Trigger re-process
-          });
-          _processData(_allTransactions, _categories);
+          controller.toggleMonthView(isMonth);
         },
         child: Container(
           padding: const EdgeInsets.symmetric(vertical: 8),
@@ -336,17 +270,24 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
     );
   }
 
-  List<PieChartSectionData> _getSections() {
-    return _categoryTotals.entries.map((entry) {
-      final category = _categories.firstWhere(
-        (c) => c.id == entry.key,
-        orElse: () => Category(id: 'unknown', name: '?', icon: 'help', color: 0xFF9E9E9E, isExpense: true),
+  List<PieChartSectionData> _buildPieChartSections(AnalysisState state) {
+    List<PieChartSectionData> sections = [];
+    final currentTotals = state.showExpense ? state.expenseTotals : state.incomeTotals;
+    final totalAmount = state.showExpense ? state.totalExpense : state.totalIncome;
+
+    if (totalAmount == 0) return sections;
+
+    currentTotals.forEach((catId, amount) {
+      final category = state.categories.firstWhere(
+        (c) => c.id == catId,
+        orElse: () => Category(id: 'unknown', name: 'Bilinmeyen', icon: 'help', color: 0xFF9E9E9E, isExpense: state.showExpense),
       );
-      final percentage = (entry.value / _totalExpense * 100);
       
-      return PieChartSectionData(
+      final percentage = (amount / totalAmount) * 100;
+
+      sections.add(PieChartSectionData(
         color: Color(category.color),
-        value: entry.value,
+        value: amount,
         title: '${percentage.toInt()}%',
         radius: 50,
         titleStyle: const TextStyle(
@@ -354,8 +295,10 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
           fontWeight: FontWeight.bold,
           color: Colors.white,
         ),
-      );
-    }).toList();
+      ));
+    });
+
+    return sections;
   }
 
   int _getIconDataCode(String iconName) {
@@ -373,18 +316,14 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
       default: return 0xe148; // Icons.category
     }
   }
-  Widget _buildTypeToggleItem(String text, bool isExpense) {
-    final isSelected = _showExpense == isExpense;
+  Widget _buildTypeToggleItem(String text, bool isExpense, AnalysisState state, AnalysisController controller) {
+    final isSelected = state.showExpense == isExpense;
     Color activeColor = isExpense ? Colors.red : Colors.green;
     
     return Expanded(
       child: GestureDetector(
         onTap: () {
-          setState(() {
-            _showExpense = isExpense;
-            _isLoading = true;
-          });
-          _processData(_allTransactions, _categories);
+          controller.toggleExpenseView(isExpense);
         },
         child: Container(
           padding: const EdgeInsets.symmetric(vertical: 8),
@@ -414,8 +353,10 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
       builder: (context) {
+        // Read directly from provider to get latest generic states without relying on local var
+        final analysisState = ref.read(analysisProvider);
         // Only show expense categories for budgeting
-        final expenseCategories = _categories.where((c) => c.isExpense).toList();
+        final expenseCategories = analysisState.categories.where((c) => c.isExpense).toList();
         
         return DraggableScrollableSheet(
           initialChildSize: 0.7,
@@ -447,16 +388,19 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
                     itemCount: expenseCategories.length,
                     itemBuilder: (context, index) {
                       final category = expenseCategories[index];
+                      // Limit 0 veya daha küçükse "Limit Yok" kabul edilir
+                      final hasLimit = category.budgetLimit > 0;
+                      
                       return ListTile(
                         leading: CircleAvatar(
-                          backgroundColor: Color(category.color).withOpacity(0.2),
+                          backgroundColor: Color(category.color).withValues(alpha: 0.2),
                           child: Icon(IconData(_getIconDataCode(category.icon), fontFamily: 'MaterialIcons'), color: Color(category.color)),
                         ),
                         title: Text(category.name),
                         subtitle: Text(
-                          category.budgetLimit > 0 
+                          hasLimit
                             ? 'Hedef: ₺${category.budgetLimit.toStringAsFixed(0)}' 
-                            : 'Hedef Belirlenmedi',
+                            : 'Limit Yok',
                         ),
                         trailing: IconButton(
                           icon: const Icon(Icons.edit, color: Colors.blue),
@@ -477,9 +421,9 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
     );
   }
 
-  Widget _buildBudgetStatusTab() {
+  Widget _buildBudgetStatusTab(AnalysisState state) {
     // Sadece gider kategorileri ve limiti olanlar veya harcaması olanlar
-    final budgets = _categories.where((c) => c.isExpense).toList();
+    final budgets = state.categories.where((c) => c.isExpense).toList();
     
     // Harcamaları (o anki tarih filtresine göre) çekiyoruz ancak bütçe genelde aylık bakılır. 
     // Kullanıcı yıllık filtrede de bütçe görmek isterse yıllık bütçe (aylık * 12) mantığı kurulabilir 
@@ -491,12 +435,19 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
       itemCount: budgets.length,
       itemBuilder: (context, index) {
         final category = budgets[index];
-        final spent = _categoryTotals[category.id] ?? 0;
+        final spent = state.expenseTotals[category.id] ?? 0;
         final limit = category.budgetLimit;
+        final hasLimit = limit > 0;
 
-        if (limit <= 0 && spent <= 0) return const SizedBox.shrink(); // İşlem veya limit yoksa gösterme
+        // İşlem yoksa ve limit belirlenmemişse gösterme
+        if (!hasLimit && spent <= 0) return const SizedBox.shrink(); 
 
-        final progress = limit > 0 ? (spent / limit) : (spent > 0 ? 1.0 : 0.0);
+        double progress = 0.0;
+        if (hasLimit) {
+           progress = spent / limit;
+        } else {
+           progress = 0.0;
+        }
         
         Color progressColor;
         if (progress < 0.5) {
@@ -522,10 +473,8 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
                     Text(category.name, style: const TextStyle(fontWeight: FontWeight.bold)),
                     const Spacer(),
                     Text(
-                      limit > 0 
-                        ? '%${(progress * 100).toInt()}' 
-                        : 'Limit Yok',
-                      style: TextStyle(fontWeight: FontWeight.bold, color: progressColor),
+                      hasLimit ? '%${(progress * 100).toInt()}' : 'Limit Yok',
+                      style: TextStyle(fontWeight: FontWeight.bold, color: hasLimit ? progressColor : Colors.grey),
                     ),
                   ],
                 ),
@@ -533,9 +482,9 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
                 ClipRRect(
                   borderRadius: BorderRadius.circular(4),
                   child: LinearProgressIndicator(
-                    value: limit > 0 ? (progress > 1 ? 1 : progress) : 1, // Limit yoksa full bar
+                    value: hasLimit ? (progress > 1 ? 1 : progress) : 1, // Limit yoksa full bar
                     backgroundColor: Colors.grey[200],
-                    valueColor: AlwaysStoppedAnimation<Color>(limit > 0 ? progressColor : Colors.grey),
+                    valueColor: AlwaysStoppedAnimation<Color>(hasLimit ? progressColor : Colors.grey),
                     minHeight: 12,
                   ),
                 ),
@@ -544,7 +493,7 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Text('Harcanan: ₺${spent.toStringAsFixed(0)}', style: const TextStyle(fontSize: 12)),
-                    Text('Limit: ${limit > 0 ? '₺${limit.toStringAsFixed(0)}' : '-'}', style: const TextStyle(fontSize: 12)),
+                    Text('Limit: ${hasLimit ? '₺${limit.toStringAsFixed(0)}' : '-'}', style: const TextStyle(fontSize: 12)),
                   ],
                 ),
               ],
@@ -556,6 +505,7 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
   }
 
   void _showSetLimitDialog(BuildContext context, Category category) {
+    // Ekranda göstereceğimiz text: eğer limit yok (-1) ise boş, varsa o değer çıksın
     final TextEditingController controller = TextEditingController(
       text: category.budgetLimit > 0 ? category.budgetLimit.toStringAsFixed(0) : ''
     );
@@ -564,15 +514,27 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
       context: context,
       builder: (context) => AlertDialog(
         title: Text('${category.name} Limiti'),
-        content: TextField(
-          controller: controller,
-          keyboardType: TextInputType.number,
-          decoration: const InputDecoration(
-            labelText: 'Aylık Limit (TL)',
-            border: OutlineInputBorder(),
-            suffixText: 'TL',
-          ),
-          autofocus: true,
+        // İçeriği biraz bilgilendirici yapalım
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              "Limiti kaldırmak için alanı boş bırakın veya 0 yazın.",
+              style: TextStyle(fontSize: 12, color: Colors.grey),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: controller,
+              keyboardType: TextInputType.number,
+              decoration: const InputDecoration(
+                labelText: 'Aylık Limit (TL)',
+                border: OutlineInputBorder(),
+                suffixText: 'TL',
+              ),
+              autofocus: true,
+            ),
+          ],
         ),
         actions: [
           TextButton(
@@ -581,7 +543,11 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
           ),
           ElevatedButton(
             onPressed: () async {
-              final limit = double.tryParse(controller.text) ?? 0;
+              // Eğer alan boş bırakıldıysa veya 0 ise bütçe limiti yok kabul edilir (0.0)
+              final limit = (controller.text.trim().isEmpty || controller.text.trim() == "0")
+                  ? 0.0 
+                  : double.tryParse(controller.text) ?? 0.0;
+                  
               final newCategory = Category(
                 id: category.id, 
                 name: category.name, 
@@ -592,12 +558,10 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
                 budgetLimit: limit
               );
               
-              await DatabaseHelper.instance.updateCategory(newCategory);
+              await ref.read(categoryProvider.notifier).updateCategory(newCategory);
               
-              if (mounted) {
+              if (context.mounted) {
                 Navigator.pop(context); // Dialog
-                Navigator.pop(context); // BottomSheet (to refresh or keep open? keep open is better but logic is simpler to close)
-                _loadData(); // Reload to reflect changes
               }
             },
             child: const Text('Kaydet'),
@@ -607,3 +571,4 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
     );
   }
 }
+
