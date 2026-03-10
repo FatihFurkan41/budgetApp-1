@@ -315,7 +315,7 @@ class _MainMenuScreenState extends ConsumerState<MainMenuScreen> {
                                     'Gider',
                                     textAlign: TextAlign.center,
                                     style: TextStyle(
-                                      color: _isExpense ? Colors.white : const Color(0xFF197423),
+                                      color: _isExpense ? Colors.white : Theme.of(context).textTheme.bodyMedium?.color?.withOpacity(0.6),
                                       fontWeight: FontWeight.bold,
                                       fontSize: 16,
                                     ),
@@ -341,7 +341,7 @@ class _MainMenuScreenState extends ConsumerState<MainMenuScreen> {
                                     'Gelir',
                                     textAlign: TextAlign.center,
                                     style: TextStyle(
-                                      color: !_isExpense ? Colors.white : const Color(0xFF197423),
+                                      color: !_isExpense ? Colors.white : Theme.of(context).textTheme.bodyMedium?.color?.withOpacity(0.6),
                                       fontWeight: FontWeight.bold,
                                       fontSize: 16,
                                     ),

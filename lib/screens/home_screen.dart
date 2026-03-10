@@ -91,7 +91,11 @@ class HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvide
   // Toplam bakiyeyi hesaplama (Nakit)
   double _calculateTotalBalance(List<Transaction> transactions, double openingBalance) {
     double total = openingBalance; // Başlangıç bakiyesini ekle
+    final now = DateTime.now();
     for (var tx in transactions) {
+      // Gelecekteki işlemleri bakiyeye yansıtma
+      if (tx.date.isAfter(now)) continue;
+      
       if (tx.isExpense) {
         total -= tx.amount;
       } else {
@@ -201,7 +205,9 @@ class HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvide
       if (mounted) _checkBudgetAlerts(transactions);
     });
     
-    final cashBalance = _calculateTotalBalance(transactions, openingBalance);
+    final now = DateTime.now();
+    final currentTransactions = transactions.where((tx) => !tx.date.isAfter(now)).toList();
+    final cashBalance = _calculateTotalBalance(currentTransactions, openingBalance);
     return Column(
       children: [
                 // 0. Uyarı Kartı
@@ -389,12 +395,12 @@ class HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvide
 
                 // 2. Bölüm: İşlem Listesi
                 Expanded(
-                  child: transactions.isEmpty
+                  child: currentTransactions.isEmpty
                       ? const Center(child: Text("Henüz işlem eklenmedi."))
                       : ListView.builder(
-                          itemCount: transactions.length,
+                          itemCount: currentTransactions.length,
                           itemBuilder: (ctx, index) {
-                            final tx = transactions[index];
+                            final tx = currentTransactions[index];
                             return Card(
                               margin: const EdgeInsets.symmetric(
                                 vertical: 8,

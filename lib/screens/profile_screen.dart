@@ -161,7 +161,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
           ),
           const SizedBox(height: 16),
           Text(
-            user.displayName ?? 'Kullanıcı',
+            user.displayName ?? (user.email?.split('@').first ?? 'Kullanıcı'),
             style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
           ),
           Text(user.email ?? '', style: const TextStyle(color: Colors.grey)),

@@ -138,24 +138,26 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                     final isGhost = tx.id.startsWith('ghost_');
                     
                     return ListTile(
-                      tileColor: isGhost ? Colors.grey[50] : null,
+                      tileColor: isGhost ? Theme.of(context).colorScheme.onSurface.withOpacity(0.05) : null,
                       leading: CircleAvatar(
-                        backgroundColor: isGhost 
-                            ? Colors.grey[200] 
+                        backgroundColor: (isGhost || tx.date.isAfter(DateTime.now()))
+                            ? Theme.of(context).colorScheme.surface
                             : (tx.isExpense ? Colors.red[100] : Colors.green[100]),
                         child: Icon(
-                          isGhost 
+                          (isGhost || tx.date.isAfter(DateTime.now()))
                               ? Icons.loop 
                               : (tx.isExpense ? Icons.arrow_downward : Icons.arrow_upward),
-                          color: isGhost 
-                              ? Colors.grey 
+                          color: (isGhost || tx.date.isAfter(DateTime.now()))
+                              ? Theme.of(context).hintColor
                               : (tx.isExpense ? Colors.red : Colors.green),
                         ),
                       ),
                       title: Text(
-                        tx.title,
+                        tx.date.isAfter(DateTime.now()) && !tx.title.contains('(Planlanan)')
+                            ? '${tx.title} (Planlanan)'
+                            : tx.title,
                         style: TextStyle(
-                          color: isGhost ? Colors.grey : Theme.of(context).textTheme.bodyLarge?.color,
+                          color: (isGhost || tx.date.isAfter(DateTime.now())) ? Theme.of(context).hintColor : Theme.of(context).textTheme.bodyLarge?.color,
                           decoration: isGhost ? TextDecoration.none : null, // İstersen lineThrough
                         ),
                       ),
@@ -166,15 +168,15 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                           Text(
                             '${tx.isExpense ? '-' : '+'}${tx.amount.toStringAsFixed(0)} ₺',
                             style: TextStyle(
-                              color: isGhost 
-                                  ? Colors.grey 
+                              color: (isGhost || tx.date.isAfter(DateTime.now()))
+                                  ? Theme.of(context).hintColor 
                                   : (tx.isExpense ? Colors.red : Colors.green),
                               fontWeight: FontWeight.bold,
                               fontSize: 16,
                             ),
                           ),
                           const SizedBox(width: 8),
-                          if (isGhost)
+                          if (isGhost || tx.date.isAfter(DateTime.now()))
                              const Icon(Icons.add_circle_outline, color: Colors.green) 
                           else
                              Icon(Icons.chevron_right, color: Colors.grey[400]),
@@ -301,7 +303,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                       bool hasGhost = false;
 
                       for (var tx in transactions) {
-                        if (tx.id.startsWith('ghost_')) {
+                        if (tx.id.startsWith('ghost_') || tx.date.isAfter(DateTime.now())) {
                           hasGhost = true;
                         }
                         if (tx.isExpense) {

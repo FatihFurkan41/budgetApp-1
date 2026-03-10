@@ -262,7 +262,7 @@ class _AnalysisScreenState extends ConsumerState<AnalysisScreen> {
             textAlign: TextAlign.center,
             style: TextStyle(
               fontWeight: FontWeight.bold,
-              color: isSelected ? Colors.blue : Colors.grey,
+              color: isSelected ? Colors.blue : Theme.of(context).hintColor,
             ),
           ),
         ),
@@ -336,7 +336,7 @@ class _AnalysisScreenState extends ConsumerState<AnalysisScreen> {
             textAlign: TextAlign.center,
             style: TextStyle(
               fontWeight: FontWeight.bold,
-              color: isSelected ? Colors.white : Colors.black54,
+              color: isSelected ? Colors.white : Theme.of(context).hintColor,
               fontSize: 12,
             ),
           ),

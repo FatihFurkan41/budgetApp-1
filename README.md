@@ -56,6 +56,12 @@ lib/
 └── widgets/        # Tekrar kullanılabilir UI bileşenleri
 ```
 
+### 📱 Uygulama Demosu
+
+<p align="center">
+  <img src="assets/mainmenu.gif" alt="Cepp Uygulama Demosu" width="300">
+</p>
+
 ---
 
 ##  Lisans

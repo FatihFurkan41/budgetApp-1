@@ -46,13 +46,39 @@ class SubscriptionRepository {
 
   Future<void> deleteSubscription(String id) async {
     final db = await _dbHelper.database;
+    final now = DateTime.now().toIso8601String();
+    
     await db.transaction((txn) async {
+      // 1. Aboneliği siliyoruz (Sync için deleted_items'a ekle)
       await txn.insert(
         'deleted_items',
         {'id': id, 'collection': 'subscriptions'},
         conflictAlgorithm: ConflictAlgorithm.replace,
       );
       await txn.delete('subscriptions', where: 'id = ?', whereArgs: [id]);
+
+      // 2. Bu aboneliğe bağlı GELECEK tarihli işlemleri bulup siliyoruz
+      final futureTx = await txn.query(
+        'transactions',
+        where: 'subscriptionId = ? AND date > ?',
+        whereArgs: [id, now],
+      );
+
+      for (var tx in futureTx) {
+        final txId = tx['id'] as String;
+        // Her silinen işlem için sync kaydı oluştur
+        await txn.insert(
+          'deleted_items',
+          {'id': txId, 'collection': 'transactions'},
+          conflictAlgorithm: ConflictAlgorithm.replace,
+        );
+      }
+
+      await txn.delete(
+        'transactions',
+        where: 'subscriptionId = ? AND date > ?',
+        whereArgs: [id, now],
+      );
     });
     _dbHelper.onDatabaseChanged?.call();
   }

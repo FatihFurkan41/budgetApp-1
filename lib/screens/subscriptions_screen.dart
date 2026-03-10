@@ -17,7 +17,10 @@ class SubscriptionsScreen extends ConsumerWidget {
 
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('${sub.title} aboneliği kaldırıldı')),
+        SnackBar(
+          content: Text('${sub.title} aboneliği ve gelecek ödemeleri kaldırıldı'),
+          backgroundColor: Colors.red.shade800,
+        ),
       );
     }
   }

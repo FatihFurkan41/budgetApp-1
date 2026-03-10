@@ -99,6 +99,9 @@ class AnalysisController extends Notifier<AnalysisState> {
       }
 
       if (inRange) {
+        // Gelecekteki işlemler analiz ekranına dahil edilmez
+        if (tx.date.isAfter(DateTime.now())) continue;
+
         if (tx.isExpense) {
           expTotal += tx.amount;
           expenses[tx.categoryId ?? 'unknown'] = (expenses[tx.categoryId ?? 'unknown'] ?? 0) + tx.amount;
