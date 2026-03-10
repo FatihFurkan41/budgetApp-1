@@ -58,16 +58,9 @@ lib/
 
 ### 📱 Uygulama Demosu
 
-        <style>
-  .precise-crop {
-    /* Değerler kenarlardan içeri ne kadar girileceğini belirtir */
-    /* Üstten 10%, Sağdan 20%, Alttan 10%, Soldan 20% kırpar */
-    clip-path: inset(7% 12%);
-    width: 30%;
-    max-width: 500px;
-  }
-</style>
-<img src="mainmenu.gif" class="precise-crop">
+<p align="center">
+  <img src="assets/mainmenu.gif" alt="Cepp Uygulama Demosu" width="300">
+</p>
 
 ---
 
