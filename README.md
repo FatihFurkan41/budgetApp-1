@@ -1,26 +1,26 @@
 # CeppApp (BudgetApp)
 
-Flutter ile geliştirilmiş; gelir-gider, abonelik ve yatırım takibi sunan kişisel bütçe ve finans yönetimi uygulaması.
+A personal budget and finance management app built with Flutter, featuring income/expense tracking, subscription management, and investment tracking.
 
-## Özellikler
+## Features
 
-- **Gelir & Gider Takibi:** Kategorize edilmiş işlem ekleme, düzenleme ve filtreleme
-- **Abonelik Yönetimi:** Düzenli abonelikleri takip etme ve yerel bildirimlerle hatırlatma
-- **Yatırım Takibi:** Yatırım kalemlerini ve güncel değerlerini izleme
-- **Analiz & Grafikler:** Pasta grafikler (l_chart) ve kategori bazlı harcama analizleri
-- **Takvim Görünümü:** Tarih bazlı işlem ve ödeme takibi (	able_calendar)
-- **Güvenli Depolama & Senkronizasyon:** Şifreli yerel veritabanı (sqflite_sqlcipher) ve Firebase senkronizasyonu
+- **Income & Expense Tracking:** Add, edit, and filter categorized transactions
+- **Subscription Management:** Track recurring subscriptions with local notification reminders
+- **Investment Tracking:** Monitor investment items and their current values
+- **Analytics & Charts:** Pie charts (l_chart) and category-based spending breakdowns
+- **Calendar View:** Date-based transaction and payment overview (	able_calendar)
+- **Secure Storage & Sync:** Encrypted local database (sqflite_sqlcipher) and Firebase synchronization
 
-## Kullanılan Teknolojiler
+## Tech Stack
 
 - **Framework:** Flutter (Dart)
-- **Durum Yönetimi:** Riverpod (lutter_riverpod)
-- **Yerel Veritabanı:** SQLite / SQLCipher (sqflite_sqlcipher), lutter_secure_storage
-- **Backend & Kimlik Doğrulama:** Firebase Auth, Google Sign-In, Cloud Firestore
-- **Grafik & Takvim:** l_chart, 	able_calendar
-- **Bildirimler:** lutter_local_notifications
+- **State Management:** Riverpod (lutter_riverpod)
+- **Local Database:** SQLite / SQLCipher (sqflite_sqlcipher), lutter_secure_storage
+- **Backend & Auth:** Firebase Auth, Google Sign-In, Cloud Firestore
+- **Charts & Calendar:** l_chart, 	able_calendar
+- **Notifications:** lutter_local_notifications
 
-## Kurulum
+## Getting Started
 
 `ash
 git clone https://github.com/FatihFurkan41/budgetApp-1.git
@@ -29,4 +29,4 @@ flutter pub get
 flutter run
 `
 
-> **Not:** Firebase özelliklerinin çalışması için kendi google-services.json ve irebase_options.dart yapılandırmanızı eklemeniz gerekir.
+> **Note:** To enable Firebase features, add your own google-services.json and irebase_options.dart configuration files.
