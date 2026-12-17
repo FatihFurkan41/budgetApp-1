@@ -1,69 +1,32 @@
-# 📱 Cepp - Akıllı Öğrenci Bütçe Asistanı
+# CeppApp (BudgetApp)
 
-![License](https://img.shields.io/badge/license-MIT-blue.svg)
-![Flutter](https://img.shields.io/badge/Flutter-3.x-02569B.svg)
-![Dart](https://img.shields.io/badge/Dart-3.x-0175C2.svg)
-![Firebase](https://img.shields.io/badge/Firebase-Auth%20%7C%20Firestore-FFCA28.svg)
-![SQLite](https://img.shields.io/badge/Database-SQLite-003B57.svg)
+Flutter ile geliştirilmiş; gelir-gider, abonelik ve yatırım takibi sunan kişisel bütçe ve finans yönetimi uygulaması.
 
-**Cepp**, öğrenciler için özel olarak tasarlanmış, modern, güvenli ve çevrimdışı öncelikli (offline-first) bir bütçe takip uygulamasıdır. Gelir-gider takibinin ötesine geçerek, bütçe hedefleri, yatırım takibi ve abonelik yönetimi ile tam finansal kontrol sağlar.
+## Özellikler
 
----
+- **Gelir & Gider Takibi:** Kategorize edilmiş işlem ekleme, düzenleme ve filtreleme
+- **Abonelik Yönetimi:** Düzenli abonelikleri takip etme ve yerel bildirimlerle hatırlatma
+- **Yatırım Takibi:** Yatırım kalemlerini ve güncel değerlerini izleme
+- **Analiz & Grafikler:** Pasta grafikler (l_chart) ve kategori bazlı harcama analizleri
+- **Takvim Görünümü:** Tarih bazlı işlem ve ödeme takibi (	able_calendar)
+- **Güvenli Depolama & Senkronizasyon:** Şifreli yerel veritabanı (sqflite_sqlcipher) ve Firebase senkronizasyonu
 
-## ✨ Temel Özellikler
+## Kullanılan Teknolojiler
 
-- **📊 Gelişmiş Analiz ve Raporlama:** Harcamalarınızı aylık ve yıllık grafiklerle (Pie Chart) kategorilerine göre inceleyin. Her kategorinin detaylı işlem geçmişine tek dokunuşla ulaşın.
-- **🎯 Akıllı Bütçe Hedefleri:** Her kategori için aylık harcama limitleri belirleyin. Görsel ilerleme çubukları ile bütçenizin ne kadarını tükettiğinizi anlık takip edin.
-- **💰 Yatırım Takibi:** Dolar (USD), Euro (EUR), Sterlin (GBP), Bitcoin (BTC), Ethereum (ETH) ve Gram Altın fiyatlarını canlı takip edin. 15 dakikalık akıllı önbellek sistemi ile veri tasarrufu sağlayın.
-- **🗓️ Takvim Görünümü:** Tüm gelir ve giderlerinizi takvim üzerinde görün. Geçmişe dönük harcamalarınızı hızla kontrol edin.
-- **🔔 Abonelik ve Düzenli Ödemeler:** Netflix, Spotify gibi düzenli ödemelerinizi kaydedin. Ödeme gününden önce otomatik bildirimler alın.
-- **☁️ Bulut Senkronizasyon (Offline-First):** SQLite ile tamamen çevrimdışı çalışırken, internete bağlandığınızda Firebase Firestore ile verilerinizi yedekleyin. Cihaz değiştirseniz bile verileriniz güvende.
-- **� Güvenli Kimlik Doğrulama:** Google Hesabı veya E-posta/Şifre ile giriş yapın. Şifre sıfırlama desteği ile hesabınızı koruyun.
-- **🎨 Modern ve Dinamik Arayüz:** Material 3 tasarımı, koyu/açık mod desteği ve akıcı geçişler.
+- **Framework:** Flutter (Dart)
+- **Durum Yönetimi:** Riverpod (lutter_riverpod)
+- **Yerel Veritabanı:** SQLite / SQLCipher (sqflite_sqlcipher), lutter_secure_storage
+- **Backend & Kimlik Doğrulama:** Firebase Auth, Google Sign-In, Cloud Firestore
+- **Grafik & Takvim:** l_chart, 	able_calendar
+- **Bildirimler:** lutter_local_notifications
 
----
+## Kurulum
 
-## 🛠️ Kullanılan Teknolojiler
+`ash
+git clone https://github.com/FatihFurkan41/budgetApp-1.git
+cd budgetApp-1
+flutter pub get
+flutter run
+`
 
-- **Framework:** Flutter (Android, iOS, Windows)
-- **State Management:** Riverpod
-- **Yerel Veritabanı:** SQLite (`sqflite`)
-- **Bulut Altyapısı (BaaS):** Firebase (Auth, Firestore)
-- **Güvenli Depolama:** Flutter Secure Storage (Şifreler ve Ayarlar)
-- **Grafikler:** `fl_chart`
-- **Bildirimler:** `flutter_local_notifications`
----
-
-## 🌐 API Kaynakları
-
-Canlı fiyat verileri aşağıdaki güvenilir kaynaklardan sağlanmaktadır:
-
-- **[Frankfurter API](https://www.frankfurter.app/):** Dolar, Euro ve Sterlin kurları için kullanılır.
-- **[CoinGecko API](https://www.coingecko.com/):** Bitcoin ve Ethereum fiyatlarını takip etmek için kullanılır.
-- **[Yahoo Finance](https://finance.yahoo.com/):** Altın (ONS) fiyat verisi için kullanılır.
-
----
-
-## 📂 Proje Yapısı
-
-```text
-lib/
-├── models/         # Veri modelleri (Transaction, Category, Investment...)
-├── providers/      # Riverpod state yönetimi
-├── repositories/   # Veri erişim katmanı (DB & Firestore)
-├── screens/        # UI ekranları
-├── services/       # İş mantığı (Sync, Price, Auth, Notification...)
-└── widgets/        # Tekrar kullanılabilir UI bileşenleri
-```
-
-### 📱 Uygulama Demosu
-
-<p align="center">
-  <img src="assets/mainmenu.gif" alt="Cepp Uygulama Demosu" width="300">
-</p>
-
----
-
-##  Lisans
-
-Bu proje MIT Lisansı ile lisanslanmıştır. Daha fazla bilgi için `LICENSE` dosyasına bakınız.
+> **Not:** Firebase özelliklerinin çalışması için kendi google-services.json ve irebase_options.dart yapılandırmanızı eklemeniz gerekir.
